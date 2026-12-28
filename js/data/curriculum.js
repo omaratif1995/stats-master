@@ -23,7 +23,7 @@ export const MODULES = [
             </div>
             <div class="callout ok">
               <strong>Quantitative (بيانات كمية)</strong> — numbers (always sort ascending!)<br/>
-              &bull; <strong>Discrete:</strong> whole integers (x = 0, 1, 2, &hellip;)<br/>
+              &bull; <strong>Discrete:</strong> separate countable values, such as counts<br/>
               &bull; <strong>Continuous:</strong> intervals (1 &lt; x &lt; 3)<br/>
               &bull; <strong>Population size = N</strong> (all elements) vs. <strong>Sample size = n</strong> (tested subset)
             </div>
@@ -36,7 +36,7 @@ export const MODULES = [
         html: `
           <div class="grid-4 mt-8">
             <div class="kpi"><div class="kpi-lbl">&sum; f</div><div class="kpi-val">= n</div></div>
-            <div class="kpi teal"><div class="kpi-lbl">&sum; f<sub>r</sub> = f/n</div><div class="kpi-val">= 1</div></div>
+            <div class="kpi teal"><div class="kpi-lbl">&sum; f<sub>r</sub></div><div class="kpi-val">= 1</div></div>
             <div class="kpi green"><div class="kpi-lbl">&sum; %f</div><div class="kpi-val">= 100%</div></div>
             <div class="kpi amber"><div class="kpi-lbl">Last F<sub>cum</sub></div><div class="kpi-val">= n (F<sub>r</sub>=1)</div></div>
           </div>
@@ -49,13 +49,13 @@ export const MODULES = [
       },
       {
         heading: '3. Central Tendency & Variability (Ungrouped)',
-        ar: 'مقاييس المركزية (Mean, Mode, Median) لازم يكونوا قريبين من بعض (لو طلعوا 10 و80 و50 يبقى فيه غلطة!). ومقاييس التشتت: أفضل مقياس للمقارنة هو <strong>CV</strong> (كل ما يقل يبقى أحسن وأكثر ثباتاً) وأضعف مقياس هو Range.',
+        ar: 'القيمة الكبيرة جدًا ممكن ترفع المتوسط من غير ما تغيّر الوسيط أو المنوال. لو العدد زوجي خد متوسط القيمتين اللي في النص بعد الترتيب.',
         html: `
           <div class="eq-box"><span class="eq-label">Mean</span><span class="eq-math">x&#772; = <span class="frac"><span class="num">&sum; fx</span><span class="den">n</span></span></span><span class="eq-note">Raw list: &sum;x / n (never average distinct x without f!)</span></div>
-          <div class="eq-box"><span class="eq-label">Mode</span><span class="eq-math">x&#770; = x with highest f</span><span class="eq-note">Unimodal / Bimodal / Multimodal / No mode if all equal</span></div>
-          <div class="eq-box"><span class="eq-label">Median</span><span class="eq-math">First x with F &ge; n/2</span><span class="eq-note">Raw list: sort ascending first, pick middle (n+1)/2</span></div>
+          <div class="eq-box"><span class="eq-label">Mode</span><span class="eq-math">x&#770; = x with highest f</span><span class="eq-note">Unimodal / Bimodal / Multimodal / No unique mode if frequencies tie</span></div>
+          <div class="eq-box"><span class="eq-label">Median</span><span class="eq-math">Middle value after sorting</span><span class="eq-note">For even n, average positions n/2 and n/2 + 1. Use cumulative counts to locate each position.</span></div>
           <div class="eq-box"><span class="eq-label">Variance</span><span class="eq-math">s&sup2; = <span class="frac"><span class="num">&sum; f(x &minus; x&#772;)&sup2;</span><span class="den">n &minus; 1</span></span></span><span class="eq-note">Sample variance ALWAYS divides by (n &minus; 1)!</span></div>
-          <div class="eq-box"><span class="eq-label">SD &amp; CV &amp; MD</span><span class="eq-math">s = &radic;s&sup2; &nbsp;|&nbsp; C<sub>v</sub> = (s / x&#772;)&times;100% &nbsp;|&nbsp; MD = &sum;f|x &minus; x&#772;| / n</span><span class="eq-note">Lower CV = more consistent</span></div>
+          <div class="eq-box"><span class="eq-label">SD &amp; CV &amp; MD</span><span class="eq-math">s = &radic;s&sup2; &nbsp;|&nbsp; C<sub>v</sub> = (s / x&#772;)&times;100% &nbsp;|&nbsp; MD = &sum;f|x &minus; x&#772;| / n</span><span class="eq-note">Use CV for positive means on scales with a meaningful zero. MD averages absolute distances from the mean.</span></div>
           <div class="casio-card">
             <div class="casio-title">🧮 Casio fx-991ES / fx-570ES Instant Mean &amp; SD Shortcut (PDF Ch. 1 &amp; Rev Q4)</div>
             <div class="casio-seq">
@@ -124,11 +124,11 @@ export const MODULES = [
     sections: [
       {
         heading: '1. The 5 Counting Methods (Sample Space Size)',
-        ar: 'من الآخر في طرق العد: لو أعداد لكل نوع &larr; <strong>ضرب</strong>. لو كلمة <strong>arrange أو any</strong> (الترتيب مهم) &larr; <strong>تباديل nPr</strong>. لو كلمة <strong>committee (لجنة)</strong> بدون ترتيب &larr; <strong>توافيق nCr</strong>. وكلمة <strong>"و" = ضرب (&times;)</strong> وكلمة <strong>"أو" = جمع (+)</strong>.',
+        ar: 'من الآخر في طرق العد: لو أعداد لكل نوع &larr; <strong>ضرب</strong>. لو فيه أدوار مختلفة (الترتيب مهم) &larr; <strong>تباديل nPr</strong>. لو كلمة <strong>committee (لجنة)</strong> بدون ترتيب &larr; <strong>توافيق nCr</strong>. اضرب عدد الاختيارات المتتالية واجمع الحالات المنفصلة.',
         html: `
           <div class="grid-3 mt-8">
             <div class="callout"><strong>1. Multiplication</strong><br/><span class="mono">N = n₁ &times; n₂ &times; n₃</span><br/>Given counts for each category (e.g. 4&times;5&times;2 = 40).</div>
-            <div class="callout trap"><strong>2. Permutation (<sup>n</sup>P<sub>r</sub>)</strong><br/><span class="mono">n! / (n&minus;r)!</span><br/>Order matters! Keywords: <strong>arrange, any</strong>.</div>
+            <div class="callout trap"><strong>2. Permutation (<sup>n</sup>P<sub>r</sub>)</strong><br/><span class="mono">n! / (n&minus;r)!</span><br/>Order matters! Swapping two roles changes the result.</div>
             <div class="callout ok"><strong>3. Combination (<sup>n</sup>C<sub>r</sub>)</strong><br/><span class="mono">n! / (r!(n&minus;r)!)</span><br/>No order! Keyword: <strong>committee</strong>.</div>
           </div>
           <div class="casio-card">
@@ -144,11 +144,11 @@ export const MODULES = [
       },
       {
         heading: '2. Essential Probability Rules & Exam Trap Distinction',
-        ar: 'احذر الخلط بين الاثنين دول: <strong>المتنافية (Mutually Exclusive)</strong> معناها التقاطع = 0. إنما <strong>المستقلة (Independent)</strong> معناها التقاطع = حاصل الضرب P(A)&times;P(B) وشرطها في السحب <strong>مع الإرجاع</strong>.',
+        ar: 'احذر الخلط بين الاثنين دول: <strong>المتنافية (Mutually Exclusive)</strong> معناها التقاطع = 0. إنما <strong>المستقلة (Independent)</strong> معناها التقاطع = حاصل الضرب P(A)&times;P(B) ومن أمثلتها السحب العشوائي مع الإرجاع.',
         html: `
           <div class="eq-box"><span class="eq-label">Addition</span><span class="eq-math">P(A &cup; B) = P(A) + P(B) &minus; P(A &cap; B)</span><span class="eq-note">Mutually exclusive: P(A&cap;B) = 0</span></div>
           <div class="eq-box"><span class="eq-label">De Morgan</span><span class="eq-math">P(A' &cap; B') = 1 &minus; P(A &cup; B) &nbsp;|&nbsp; P(A' &cup; B') = 1 &minus; P(A &cap; B)</span><span class="eq-note">Prime enters bracket &rarr; flip &cap; &harr; &cup;</span></div>
-          <div class="eq-box"><span class="eq-label">Conditional</span><span class="eq-math">P(A / B) = <span class="frac"><span class="num">P(A &cap; B)</span><span class="den">P(B)</span></span></span><span class="eq-note">Keywords: if, given that, under condition of</span></div>
+          <div class="eq-box"><span class="eq-label">Conditional</span><span class="eq-math">P(A / B) = <span class="frac"><span class="num">P(A &cap; B)</span><span class="den">P(B)</span></span></span><span class="eq-note">The condition must have P(B) &gt; 0. P(A / B) also means P(A | B).</span></div>
           <div class="eq-box"><span class="eq-label">Independent</span><span class="eq-math">P(A &cap; B) = P(A) &middot; P(B) &nbsp;&hArr;&nbsp; P(A / B) = P(A)</span><span class="eq-note">With replacement</span></div>
           <div class="eq-box"><span class="eq-label">Bayes' Rule</span><span class="eq-math">P(A / B) = <span class="frac"><span class="num">P(A) &middot; P(B / A)</span><span class="den">P(B)</span></span></span><span class="eq-note">Use with Tree Diagram &amp; Total Probability</span></div>
         `,
@@ -172,7 +172,7 @@ export const MODULES = [
             <table class="data-table">
               <thead><tr><th>Property</th><th>Discrete (PMF)</th><th>Continuous (PDF)</th></tr></thead>
               <tbody>
-                <tr><td><strong>Values of X</strong></td><td>Integers (e.g. 1, 2, 3, 4)</td><td>Interval (e.g. 1 &le; x &le; 4)</td></tr>
+                <tr><td><strong>Values of X</strong></td><td>Separate points (e.g. 1, 2, 3, 4)</td><td>Interval (e.g. 1 &le; x &le; 4)</td></tr>
                 <tr><td><strong>Condition(s)</strong></td><td><span class="mono">0 &le; f(x) &le; 1</span> AND <span class="mono">&sum; f(x) = 1</span></td><td><span class="mono">&int;<sub>a</sub><sup>b</sup> f(x) dx = 1</span> (and f(x) &ge; 0)</td></tr>
                 <tr><td><strong>Mean &mu; = E(X)</strong></td><td><span class="mono">&sum; x f(x)</span></td><td><span class="mono">&int;<sub>a</sub><sup>b</sup> x f(x) dx</span></td></tr>
                 <tr><td><strong>Variance &sigma;&sup2;</strong></td><td><span class="mono">&sum; x&sup2; f(x) &minus; &mu;&sup2;</span></td><td><span class="mono">&int;<sub>a</sub><sup>b</sup> x&sup2; f(x) dx &minus; &mu;&sup2;</span></td></tr>
@@ -202,11 +202,11 @@ export const MODULES = [
     sections: [
       {
         heading: '1. Instant 3-Way Recognition Map & Approximation Bridges',
-        ar: 'إزاي تفرّق بينهم في ثانية؟ <strong>أعداد بدون إرجاع</strong> &larr; Hypergeometric (ولو N &gt; 30 حوّلها Binomial!). <strong>نسب / احتمالات مع إرجاع</strong> &larr; Binomial (ولو n كبير و p صغير جداً حوّلها Poisson!). <strong>معدلات في الساعة أو الصفحة</strong> &larr; Poisson (واعمل مقص لو الفترة اتغيرت!).',
+        ar: 'إزاي تفرّق بينهم في ثانية؟ <strong>أعداد بدون إرجاع</strong> &larr; Hypergeometric (المذكرة بتستخدم تقريب ذي الحدين لو N أكبر من ٣٠، ودقته بتعتمد على نسبة العينة). <strong>نسب / احتمالات مع إرجاع</strong> &larr; Binomial (ولو n كبير و p صغير جداً حوّلها Poisson!). <strong>معدلات في الساعة أو الصفحة</strong> &larr; Poisson (واعمل مقص لو الفترة اتغيرت!).',
         html: `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Distribution</th><th>Cue in Problem</th><th>PMF f(x) (X starts at 0!)</th><th>Mean &mu;</th><th>Variance &sigma;&sup2;</th></tr></thead>
+              <thead><tr><th>Distribution</th><th>Cue in Problem</th><th>PMF f(x)</th><th>Mean &mu;</th><th>Variance &sigma;&sup2;</th></tr></thead>
               <tbody>
                 <tr>
                   <td><strong>Hypergeometric</strong><br/><span class="ar-cue">أعداد · بدون إرجاع</span></td>
@@ -234,7 +234,7 @@ export const MODULES = [
           </div>
           <div class="callout erratum mt-8">
             <strong>Watch Out — 2 Critical Rules:</strong><br/>
-            1) <strong>Bridge 1 (N &gt; 30):</strong> Hypergeometric &rarr; Binomial using <span class="mono">p = N<sub>p</sub>/N</span>.<br/>
+            1) <strong>Course shortcut (N &gt; 30)</strong> The exact model without replacement is hypergeometric. A binomial approximation is most useful for a small sampling fraction. Use <span class="mono">p = N<sub>p</sub>/N</span>.<br/>
             2) <strong>Bridge 2 (large n, tiny p):</strong> Binomial &rarr; Poisson using <span class="mono">&lambda; = np</span>. <strong>Don't drop the minus sign in e<sup>&minus;&lambda;</sup>!</strong> (PDF p. 40 accidentally wrote e<sup>2</sup> instead of e<sup>&minus;2</sup>!)
           </div>
           <div class="casio-card">
@@ -263,7 +263,7 @@ export const MODULES = [
     sections: [
       {
         heading: '1. Standardization & The 7 Mirror Patterns',
-        ar: 'لما تشوف أعمار (lifetimes) أو أوزان (weights) أو كلمة Normal: حوّل X إلى Z بالقانون <strong>Z = (X &minus; &mu;) / &sigma;</strong>. وتذكّر دايماً إن جدول الامتحان يحسب <strong>المساحة اللي على شمال Z الموجبة فقط</strong>!',
+        ar: 'لو المسألة بتقول إن التوزيع طبيعي: حوّل X إلى Z بالقانون <strong>Z = (X &minus; &mu;) / &sigma;</strong>. وتذكّر دايماً إن جدول الامتحان يحسب <strong>المساحة اللي على شمال Z الموجبة فقط</strong>!',
         html: `
           <div class="eq-box">
             <span class="eq-label">Transform Law</span>
@@ -294,7 +294,7 @@ export const MODULES = [
 export const DECISION_MAP = [
   {
     id: 'raw',
-    cue: 'Raw list of numbers (5–15 values)',
+    cue: 'Individual measurements or a frequency table of distinct values',
     arCue: 'مجموعة أرقام خام قليلة',
     chapter: 'Ch. 1 · Part 1',
     formula: 'Sort for Median; Mean = ∑x/n; Range = max−min; Casio MODE→STAT→1-VAR → 2:x̄ and 4:sx',
@@ -302,7 +302,7 @@ export const DECISION_MAP = [
   },
   {
     id: 'grouped',
-    cue: 'Many raw numbers (20–50) or Class Intervals table',
+    cue: 'Values grouped into class intervals',
     arCue: 'بيانات كثيرة أو جدول فئات (Classes)',
     chapter: 'Ch. 1 · Part 2',
     formula: 'k = 1+3.3log(n) [round UP], C = R/k [round UP]; Mode = L_mode + C·Δ₁/(Δ₁+Δ₂); Median = L_med + C·(n/2 − F_prev)/f_med; Short Mean = x₀ + C·∑fd/n',
@@ -310,10 +310,10 @@ export const DECISION_MAP = [
   },
   {
     id: 'counting',
-    cue: '"How many ways..." — Arrange / Any / Committee / Menu',
+    cue: '"How many ways..." — Arrange / Committee / Menu',
     arCue: 'بكم طريقة — ترتيب / أي مكان / لجنة',
     chapter: 'Ch. 2 · Part 1',
-    formula: 'Categories → Multiply (n₁×n₂×n₃); "arrange/any" → nPr (SHIFT ×); "committee" → nCr (SHIFT ÷). AND (و) = ×, OR (أو) = +.',
+    formula: 'Categories → Multiply (n₁×n₂×n₃); distinct roles → nPr (SHIFT ×); "committee" → nCr (SHIFT ÷). Multiply successive choices and add disjoint cases.',
     trap: 'For "at least k" committees, add cases (e.g., 5 & 1 + 6 & 0). Watch the Basketball PDF typo (9P5 = 15,120)!',
   },
   {
@@ -334,7 +334,7 @@ export const DECISION_MAP = [
   },
   {
     id: 'pmf',
-    cue: 'Function f(x) or Table with INTEGER X (e.g., x = 1,2,3,4) or Step CDF F(x)',
+    cue: 'Function f(x) or Table with separate points (e.g., x = 1,2,3,4) or Step CDF F(x)',
     arCue: 'دالة أو جدول بقيم X صحيحة (أو دالة تراكمية F)',
     chapter: 'Ch. 3 · Part 1',
     formula: 'Check 0≤f(x)≤1 & ∑f(x)=1. μ=∑xf(x), σ²=∑x²f(x)−μ². From CDF F(x): subtract consecutive jumps fᵢ = Fᵢ − Fᵢ₋₁.',
@@ -345,7 +345,7 @@ export const DECISION_MAP = [
     cue: 'Function f(x) on an INTERVAL (e.g., 3 < x < 5 or 0 ≤ x ≤ 1)',
     arCue: 'دالة معرفة على فترة (a < x < b)',
     chapter: 'Ch. 3 · Part 1',
-    formula: 'Check ∫f(x)dx = 1 (or solve for constant k). μ = ∫xf(x)dx, σ² = ∫x²f(x)dx − μ². P(c < X < d) = ∫_c^d f(x)dx.',
+    formula: 'Check f(x) ≥ 0 and ∫f(x)dx = 1 (or solve for constant k). μ = ∫xf(x)dx, σ² = ∫x²f(x)dx − μ². P(c < X < d) = ∫_c^d f(x)dx.',
     trap: 'P(X = exact number) = 0 ALWAYS! Clamp out-of-range integration limits to the original domain [a, b].',
   },
   {
@@ -353,15 +353,15 @@ export const DECISION_MAP = [
     cue: 'Word problem with ALL COUNTS (lot of N, Np defectives, sample n) — without replacement',
     arCue: 'مسألة كلامية كلها أعداد بدون إرجاع',
     chapter: 'Ch. 3 · Part 2',
-    formula: 'f(x) = (NpCx · NqC(n−x)) / NCn. μ = n(Np/N), σ² = npq·(N−n)/(N−1). If N > 30 → convert to Binomial (p = Np/N)!',
-    trap: 'X starts at 0! If asked about Type 2 (n−X), flip inequality when multiplying by −1.',
+    formula: 'f(x) = (NpCx · NqC(n−x)) / NCn. μ = n(Np/N), σ² = npq·(N−n)/(N−1). For a small sampling fraction, Binomial(p = Np/N) is an approximation.',
+    trap: 'Possible counts run from max(0, n−Nq) to min(n, Np). If asked about Type 2 (n−X), flip inequality when multiplying by −1.',
   },
   {
     id: 'binom',
     cue: 'Percentage / constant probability p (or fair coin p=0.5), n independent trials',
     arCue: 'نسبة مئوية أو احتمال ثابت (أو عملة معدنية) مع الإرجاع',
     chapter: 'Ch. 3 · Part 2',
-    formula: 'f(x) = nCx · p^x · q^(n−x), q = 1−p. μ = np, σ² = npq. If n large & p tiny → Poisson (λ = np)!',
+    formula: 'f(x) = nCx · p^x · q^(n−x), q = 1−p. μ = np, σ² = npq. For large n and tiny p, approximate with Poisson (λ = np)!',
     trap: 'Don’t forget f(0) in "at most k", and use complement 1 − [f(0)+f(1)] to save time.',
   },
   {
@@ -382,9 +382,9 @@ export const DECISION_MAP = [
   },
 ];
 
-// Verified errata list across all 8 PDFs
+// Points to check in the notes
 export const PDF_ERRATA = [
-  { where: 'Ch. 1 Part 2 · p. 3 vs p. 5', topic: 'Canned Fruits Tally', pdfWrote: 'Raw table has 20.8 & 20.9 (2 items in 20.8–21) and 19.4, but solution table uses f = [2, 2, 9, 4, 2, 1]', verifiedFix: 'Follow f = [2, 2, 9, 4, 2, 1] for Dr. Mustafa’s worked steps (likely transcription typo copying the 2023 final).' },
+  { where: 'Ch. 1 Part 2 · p. 3 vs p. 5', topic: 'Canned Fruits Tally', pdfWrote: 'Raw table has 20.8 & 20.9 (2 items in 20.8–21) and 19.4, but solution table uses f = [2, 2, 9, 4, 2, 1]', verifiedFix: 'Follow f = [2, 2, 9, 4, 2, 1] to reproduce the worked table. Always tally directly if given raw data.' },
   { where: 'Ch. 1 Part 2 · p. 14', topic: 'Short Method Row 5', pdfWrote: 'Class limit written "20.3 – 20.7"', verifiedFix: 'Typo for "20.5 – 20.7" (midpoint 20.6 and all calculations remain exact).' },
   { where: 'Ch. 2 Part 1 · p. 13', topic: 'Basketball Positions', pdfWrote: '5 positions from 9 men solved as ⁹P₃ = 504', verifiedFix: 'Used r = 3 by mistake! True answer for 5 positions is ⁹P₅ = 9!/4! = 15,120 ways.' },
   { where: 'Ch. 2 Part 2 · p. 20', topic: 'Three Plants Bayes', pdfWrote: 'P(C/G) = 0.495 / 0.979 boxed as 0.505', verifiedFix: 'Exact value is 0.505618… which properly rounds to 0.506 (notes truncated).' },
@@ -394,6 +394,6 @@ export const PDF_ERRATA = [
   { where: 'Revision PDF · pp. 4–5', topic: 'Q5 Probability', pdfWrote: 'Asked for P(A ∪ B) but omitted it in solution', verifiedFix: 'P(A ∪ B) = 0.8 + 0.5 − 0.4 = 0.9.' },
   { where: 'Revision PDF · p. 7', topic: 'Q6 Part 3 PMF', pdfWrote: 'P(−1 < X ≤ 1) = f(0) + f(1) + f(3) = 0.4', verifiedFix: 'x = 3 is NOT ≤ 1! True P(−1 < X ≤ 1) = f(0)+f(1) = 0.2 (0.4 is for −1 < X ≤ 3).' },
   { where: 'Revision PDF · p. 12', topic: 'Q9 Part 2 CDF', pdfWrote: 'Boxed P(X = 2) = 0.03', verifiedFix: 'Dropped a zero! 1 − 0.997 = 0.003 (confirmed by bottom sum on same page).' },
-  { where: 'Revision PDF · pp. 17–18', topic: 'Q11 f(x) = c/x²', pdfWrote: '∫₋₂¹ (c/x²)dx = 1 → c = −2/3 and stops', verifiedFix: 'Singularity at x=0 diverges and c = −2/3 makes f(x) < 0 (invalid PDF!). Valid problem on 1 < x < 2 gives c = 2.' },
-  { where: 'Revision PDF · pp. 20–21', topic: 'Q13a & Q13c Inverse Z', pdfWrote: 'P(Z<z₀)=0.6 → 0.26; P(Z>z₀)=0.1 → 1.3', verifiedFix: 'Closest Z-table values are z₀ = 0.25 (Φ=0.5987 vs 0.6026) and z₀ = 1.28 (Φ=0.8997 vs 0.9032).' },
+  { where: 'Revision PDF · pp. 17–18', topic: 'Q11 f(x) = c/x²', pdfWrote: '∫₋₂¹ (c/x²)dx = 1 → c = −2/3 and stops', verifiedFix: 'Singularity at x=0 diverges and c = −2/3 makes f(x) < 0 (invalid PDF!). No constant works as written. A separate practice variant on 1 < x < 2 gives c = 2.' },
+  { where: 'Revision PDF · pp. 20–21', topic: 'Q13a & Q13c Inverse Z', pdfWrote: 'P(Z < z₀)=0.6 → 0.26; P(Z>z₀)=0.1 → 1.3', verifiedFix: 'Closest Z-table values are z₀ = 0.25 (Φ=0.5987 vs 0.6026) and z₀ = 1.28 (Φ=0.8997 vs 0.9032).' },
 ];

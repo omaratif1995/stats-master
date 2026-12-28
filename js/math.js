@@ -172,7 +172,8 @@ export function computeGroupedStats(classes) {
   const fNext = modalIdx < k - 1 ? rows[modalIdx + 1].f : 0;
   const d1 = fMode - fPrev;
   const d2 = fMode - fNext;
-  const mode = (d1 + d2) > 0 ? rows[modalIdx].lb + width * (d1 / (d1 + d2)) : rows[modalIdx].x;
+  const tiedMode = rows.filter(r=>r.f===fMode).length>1;
+  const mode = tiedMode ? NaN : (d1 + d2) > 0 ? rows[modalIdx].lb + width * (d1 / (d1 + d2)) : rows[modalIdx].x;
 
   // Median class (first F >= n/2)
   const halfN = n / 2;
@@ -206,15 +207,15 @@ export function computeGroupedStats(classes) {
     sumAbs += r.fAbs;
   });
 
-  const variance = n > 1 ? sumDev2 / (n - 1) : 0;
-  const varianceShort = n > 1 ? width * width * ((sumFd2 / (n - 1)) - (sumFd * sumFd) / (n * (n - 1))) : 0;
+  const variance = n > 1 ? sumDev2 / (n - 1) : NaN;
+  const varianceShort = n > 1 ? width * width * ((sumFd2 / (n - 1)) - (sumFd * sumFd) / (n * (n - 1))) : NaN;
   const sd = Math.sqrt(Math.max(0, variance));
-  const cv = mean !== 0 ? (sd / mean) * 100 : 0;
+  const cv = mean !== 0 ? (sd / mean) * 100 : NaN;
   const md = sumAbs / n;
 
   return {
     n, k, width, rows: enriched,
-    modalIdx, fMode, fPrev, fNext, d1, d2, mode,
+    modalIdx, fMode, fPrev, fNext, d1, d2, mode, tiedMode,
     medIdx, halfN, fMedPrev, fMed, median,
     x0, sumFx, sumFd, sumFd2, sumDev2, sumAbs,
     mean, meanShort, variance, varianceShort, sd, cv, md,

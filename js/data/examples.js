@@ -1,5 +1,5 @@
 // Complete verified bank of Worked Examples, Solved HW & ALL 14 Exam Revision Questions
-// Every number & step verified directly against the 8 course PDFs
+// Worked solutions and course references
 
 export const EXAMPLES = [
   // ===================== CHAPTER 1 =====================
@@ -23,13 +23,13 @@ export const EXAMPLES = [
     source: 'Ch. 1 Part 1 · pp. 12–16',
     title: 'Ungrouped Data: Full Center & Dispersion Analysis (n = 20)',
     prompt: 'Given <span class="hl-a">n = 20</span> values with counts: <span class="hl-b">x = 1(f=3), 2(f=5), 3(f=4), 4(f=4), 5(f=3), 6(f=1)</span>. Find Mean, Mode, Median, Range, Variance, SD, CV, and Mean Deviation.',
-    ar: 'أرقام قليلة ومكررة ← بيانات غير مبوبة (Ungrouped). نحسب المتوسط بضرب f×x، والوسيط أول صف عنده F ≥ n/2 = 10، والتباين دايماً نقسم على (n − 1) = 19.',
+    ar: 'أرقام قليلة ومكررة ← بيانات غير مبوبة (Ungrouped). نحسب المتوسط بضرب f×x، والوسيط متوسط القيمتين رقم ١٠ و١١، والتباين دايماً نقسم على (n − 1) = 19.',
     steps: [
-      { tag: 'Step 1 · Mean, Mode, Median', html: '&sum;fx = 3+10+12+16+15+6 = <strong>62</strong> &rArr; Mean x&#772; = 62/20 = <span class="hl-ans">3.1</span>.<br/>Highest f is 5 at x = 2 &rArr; Mode x&#770; = <span class="hl-ans">2</span>.<br/>Cumulative F = [3, 8, <strong>12</strong>, 16, 19, 20]; first F &ge; 20/2 = 10 is at x = 3 &rArr; Median x&#771; = <span class="hl-ans">3</span>.' },
+      { tag: 'Step 1 · Mean, Mode, Median', html: '&sum;fx = 3+10+12+16+15+6 = <strong>62</strong> &rArr; Mean x&#772; = 62/20 = <span class="hl-ans">3.1</span>.<br/>Highest f is 5 at x = 2 &rArr; Mode x&#770; = <span class="hl-ans">2</span>.<br/>Cumulative F = [3, 8, <strong>12</strong>, 16, 19, 20]; both positions 10 and 11 fall at x = 3 &rArr; Median x&#771; = <span class="hl-ans">3</span>.' },
       { tag: 'Step 2 · Range & Variance', html: 'Range = 6 &minus; 1 = <strong>5</strong>.<br/>&sum;f(x &minus; 3.1)&sup2; = 13.23 + 6.05 + 0.04 + 3.24 + 10.83 + 8.41 = <strong>41.8</strong>.<br/>s&sup2; = 41.8 / (20 &minus; 1) = 41.8 / 19 = <span class="hl-ans">2.2</span> (exact!).' },
       { tag: 'Step 3 · SD, CV & Mean Deviation', html: 's = &radic;2.2 &approx; <strong>1.483</strong> (PDF: 1.48).<br/>C<sub>v</sub> = (1.48 / 3.1)&times;100% = <strong>47.7%</strong> (unrounded: 47.85%).<br/>&sum;f|x &minus; 3.1| = 24.4 &rArr; MD = 24.4 / 20 = <span class="hl-ans">1.22</span>.' },
     ],
-    answer: 'x̄ = 3.1, Mode = 2, Median = 3, R = 5, s² = 2.2, s ≈ 1.48, CV ≈ 47.7%, MD = 1.22',
+    answer: 'x̄ = 3.1, Mode = 2, Median = 3, R = 5, s² = 2.2, s ≈ 1.48, CV ≈ 47.85%, MD = 1.22',
   },
   {
     id: 'ex-ch1-fruits',
@@ -42,9 +42,9 @@ export const EXAMPLES = [
     steps: [
       { tag: 'Step 1 · Classes (Sturges + Width)', html: 'Range = 20.9 &minus; 19.3 = <strong>1.6</strong>.<br/>k = 1 + 3.3 log<sub>10</sub>(20) = 5.29 &rarr; round UP &rarr; <strong>6 classes</strong>.<br/>C = 1.6 / 6 = 0.266 &rarr; round UP &rarr; <strong>0.3</strong>. Classes: 19.3&ndash;19.5 up to 20.8&ndash;21.0.' },
       { tag: 'Step 2 · Analytical Mode & Median', html: 'Modal &amp; Median class is <strong>19.9&ndash;20.1</strong> (f = 9, F = 13 &ge; 10, LB = <span class="hl-a">19.85</span>, x<sub>0</sub> = 20).<br/>Mode: &Delta;<sub>1</sub>=9&minus;2=7, &Delta;<sub>2</sub>=9&minus;4=5 &rArr; 19.85 + 0.3(7/12) = <span class="hl-ans">20.025</span>.<br/>Median: 19.85 + 0.3((10 &minus; 4)/9) = 19.85 + 0.2 = <span class="hl-ans">20.05</span>.' },
-      { tag: 'Step 3 · Short (Coding) Mean & Variance', html: 'Set d = [&minus;2, &minus;1, 0, +1, +2, +3] &rArr; &sum;fd = <strong>5</strong>, &sum;fd&sup2; = <strong>31</strong>.<br/>Mean: x&#772; = 20 + 0.3(5/20) = <span class="hl-ans">20.075</span>.<br/>Variance: s&sup2; = 0.3&sup2; &middot; [31/19 &minus; 25/(20&times;19)] = 0.09 &times; 1.5658 = <span class="hl-ans">0.1409</span> (&approx; 0.14).<br/>SD: s = &radic;0.14 &approx; <strong>0.374</strong>, CV = (0.374/20.075)&times;100% &approx; <strong>1.86%</strong>.' },
+      { tag: 'Step 3 · Short (Coding) Mean & Variance', html: 'Set d = [&minus;2, &minus;1, 0, +1, +2, +3] &rArr; &sum;fd = <strong>5</strong>, &sum;fd&sup2; = <strong>31</strong>.<br/>Mean: x&#772; = 20 + 0.3(5/20) = <span class="hl-ans">20.075</span>.<br/>Variance: s&sup2; = 0.3&sup2; &middot; [31/19 &minus; 25/(20&times;19)] = 0.09 &times; 1.5658 = <span class="hl-ans">0.1409</span> (&approx; 0.14).<br/>SD: Keep the variance unrounded. s &approx; <strong>0.3754</strong>, CV &approx; <strong>1.87%</strong>.' },
     ],
-    answer: 'Mode = 20.025, Median = 20.05, Mean = 20.075, s² ≈ 0.141, s ≈ 0.374, CV ≈ 1.86%',
+    answer: 'Mode = 20.025, Median = 20.05, Mean = 20.075, s² ≈ 0.141, s ≈ 0.3754, CV ≈ 1.87%',
   },
   {
     id: 'ex-ch1-puzzle90',
@@ -83,11 +83,11 @@ export const EXAMPLES = [
     source: 'Ch. 2 Part 1 · pp. 10–16',
     title: 'Counting Rules Pack: Coffee Menu, Books, Basketball & Committee',
     prompt: '1) 4 sandwiches, 5 coffees, 2 cakes.<br/>2) Arrange 3 of 7 books.<br/>3) Fill <span class="hl-c">5</span> basketball positions from <span class="hl-a">9</span> men (any position).<br/>4) Committee of <span class="hl-b">6</span> from 8 Egyptians &amp; 5 Americans with <strong>at least 5 Egyptians</strong>.',
-    ar: 'فرّق بالكلمات الدالة: أعداد لكل نوع = ضرب، كلمة arrange أو any = تباديل nPr، كلمة committee = توافيق nCr، و"على الأقل 5 مصريين" = (5 مصريين و 1 أمريكي) أو (6 مصريين و 0 أمريكي).',
+    ar: 'فرّق بالكلمات الدالة: أعداد لكل نوع = ضرب، توزيع أدوار مختلفة = تباديل nPr، كلمة committee = توافيق nCr، و"على الأقل 5 مصريين" = (5 مصريين و 1 أمريكي) أو (6 مصريين و 0 أمريكي).',
     erratum: 'Major PDF typo on Ch. 2 Part 1 p. 13: the handwritten basketball solution accidentally plugged r = 3 (⁹P₃ = 504) instead of r = 5! True answer is ⁹P₅ = 15,120.',
     steps: [
       { tag: '1 & 2 · Multiplication & Books', html: '1) 4 &times; 5 &times; 2 = <span class="hl-ans">40 orders</span>.<br/>2) Order matters ("arrange"): <sup>7</sup>P<sub>3</sub> = 7&times;6&times;5 = <span class="hl-ans">210 ways</span> (all 7 books: <sup>7</sup>P<sub>7</sub> = 5040).' },
-      { tag: '3 · Basketball Positions (Watch Erratum!)', html: 'Keyword "any" &rArr; Permutation! n = 9, r = 5:<br/><sup>9</sup>P<sub>5</sub> = 9! / 4! = 9&times;8&times;7&times;6&times;5 = <span class="hl-ans">15,120 ways</span> (PDF mistakenly wrote <sup>9</sup>P<sub>3</sub> = 504).' },
+      { tag: '3 · Basketball Positions (Watch Erratum!)', html: 'Five distinct roles &rArr; permutation. n = 9, r = 5:<br/><sup>9</sup>P<sub>5</sub> = 9! / 4! = 9&times;8&times;7&times;6&times;5 = <span class="hl-ans">15,120 ways</span> (PDF mistakenly wrote <sup>9</sup>P<sub>3</sub> = 504).' },
       { tag: '4 · Committee with "At Least 5 Egyptians"', html: 'Case 1 (5 Egy AND 1 US) OR Case 2 (6 Egy AND 0 US):<br/><sup>8</sup>C<sub>5</sub>&middot;<sup>5</sup>C<sub>1</sub> + <sup>8</sup>C<sub>6</sub>&middot;<sup>5</sup>C<sub>0</sub> = 56(5) + 28(1) = 280 + 28 = <span class="hl-ans">308 ways</span>.' },
     ],
     answer: '1) 40 | 2) 210 | 3) 15,120 (PDF typo 504) | 4) 308',
@@ -97,12 +97,12 @@ export const EXAMPLES = [
     cat: 'ch2',
     source: 'Ch. 2 Part 2 · pp. 13–17',
     title: 'Quality Tests A & B: Venn Diagram, Independence & Keywords',
-    prompt: 'A product is good if it passes both tests A &amp; B: <span class="hl-a">72%</span> pass both, <span class="hl-b">2%</span> pass neither, <span class="hl-c">18%</span> pass B only. (1) Are A &amp; B independent? (2) Find P(pass at least one), P(at most one), P(fail to pass at least one), and P(B given A).',
+    prompt: 'A product is good if it passes both tests A &amp; B: <span class="hl-a">72%</span> pass both, <span class="hl-b">2%</span> pass neither, <span class="hl-c">18%</span> pass B only. (1) Are A &amp; B independent? (2) Find P(pass at least one), P(at most one), P(fail both), and P(B given A).',
     ar: 'ارسم شكل فين الأول! عندنا 3 مناطق (0.72، 0.18، 0.02 بره) ← الرابعة (A فقط) = 1 − 0.92 = 0.08 بمجرد النظر! بعدها كل المطاليب سهلة.',
     steps: [
       { tag: 'Step 1 · Fill the 4 Venn Regions', html: 'A&cap;B = <span class="hl-a">0.72</span>, B-only = <span class="hl-c">0.18</span>, Outside = <span class="hl-b">0.02</span> &rArr; A-only = 1 &minus; (0.72+0.18+0.02) = <strong>0.08</strong>.<br/>Totals: P(A) = 0.72 + 0.08 = <strong>0.8</strong>, P(B) = 0.72 + 0.18 = <strong>0.9</strong>.' },
       { tag: 'Step 2 · Independence Check', html: 'Check P(A)&middot;P(B) = 0.8 &times; 0.9 = <strong>0.72</strong> = P(A &cap; B) &rArr; <span class="hl-ans">YES, Independent ✓</span>' },
-      { tag: 'Step 3 · All 4 Probabilities', html: '1) At least one: P(A&cup;B) = 0.8 + 0.9 &minus; 0.72 = <span class="hl-ans">0.98</span>.<br/>2) At most one: P((A&cap;B)\') = 1 &minus; 0.72 = <span class="hl-ans">0.28</span>.<br/>3) Fail to pass at least one (course reading = fails both): P((A&cup;B)\') = 1 &minus; 0.98 = <span class="hl-ans">0.02</span>.<br/>4) P(B / A) = 0.72 / 0.8 = <span class="hl-ans">0.9</span>.' },
+      { tag: 'Step 3 · All 4 Probabilities', html: '1) At least one: P(A&cup;B) = 0.8 + 0.9 &minus; 0.72 = <span class="hl-ans">0.98</span>.<br/>2) At most one: P((A&cap;B)\') = 1 &minus; 0.72 = <span class="hl-ans">0.28</span>.<br/>3) Fail both: P((A&cup;B)\') = 1 &minus; 0.98 = <span class="hl-ans">0.02</span>.<br/>4) P(B / A) = 0.72 / 0.8 = <span class="hl-ans">0.9</span>.' },
     ],
     answer: 'Independent: YES | At least 1: 0.98 | At most 1: 0.28 | Fail both: 0.02 | P(B/A) = 0.9',
   },
@@ -165,9 +165,9 @@ export const EXAMPLES = [
     steps: [
       { tag: 'Q6 Parts 1 & 2', html: 'P(X &le; 1) = f(&minus;3)+f(&minus;1)+f(0)+f(1) = 0.2+0.4+0.1+0.1 = <span class="hl-ans">0.8</span>.<br/>P(X &gt; &minus;3) = 1 &minus; f(&minus;3) = 1 &minus; 0.2 = <span class="hl-ans">0.8</span>.' },
       { tag: 'Q6 Parts 3, 4, 5 (Erratum Alert!)', html: 'P(&minus;1 &lt; X &le; 1) includes ONLY X = 0 and X = 1 &rArr; 0.1 + 0.1 = <span class="hl-ans">0.2</span> (PDF mistakenly included f(3) = 0.2 to get 0.4!).<br/>P(X &lt; &minus;1) = f(&minus;3) = <span class="hl-ans">0.2</span> &bull; P(X = 3) = <span class="hl-ans">0.2</span>.' },
-      { tag: 'Q7 Single-Entry E(X)', html: 'E(X) = x &middot; P(x) = 2 &times; 0.18 = <span class="hl-ans">0.36</span> (assuming remaining 0.82 mass is at X = 0).' },
+      { tag: 'Q7 Single-Entry E(X)', html: 'The known contribution is 2 × 0.18 = 0.36. The mean is undetermined. If the remaining 0.82 is at zero, E(X) = 0.36. If at one, E(X) = 1.18.' },
     ],
-    answer: 'Q6: 0.8, 0.8, 0.2 (PDF typo 0.4), 0.2, 0.2 | Q7: 0.36',
+    answer: 'Q6: 0.8, 0.8, 0.2 (PDF typo 0.4), 0.2, 0.2 | Q7: insufficient information (0.36 if the rest is at zero)',
   },
   {
     id: 'rev-q8-q9',
@@ -190,16 +190,16 @@ export const EXAMPLES = [
     cat: 'rev',
     chapterTag: 'ch3p1',
     source: 'Exam Revision PDF · pp. 13–18 (Q10 & Q11)',
-    title: 'Revision Q10 (Complete Fractions!) & Q11 (Singularity Erratum)',
-    prompt: 'Q10: <span class="hl-a">f(x) = x/8</span> on <span class="hl-b">3 &lt; x &lt; 5</span>. Find P(X&lt;4), P(X&gt;3.5), P(X=4), P(X&lt;4.5), P(4&lt;X&lt;5), P(3&lt;X&lt;7), P(2&lt;X&lt;3.5).<br/>Q11: <span class="hl-c">f(x) = c/x&sup2;</span> on &minus;2 &lt; x &lt; 1 (and corrected 1 &lt; x &lt; 2).',
+    title: 'Revision Q10 & Q11 · Density limits and validity',
+    prompt: 'Q10: <span class="hl-a">f(x) = x/8</span> on <span class="hl-b">3 &lt; x &lt; 5</span>. Find P(X&lt;4), P(X&gt;3.5), P(X=4), P(X&lt;4.5), P(4&lt;X&lt;5), P(3&lt;X&lt;7), P(2&lt;X&lt;3.5).<br/>Q11: <span class="hl-c">f(x) = c/x&sup2;</span> on &minus;2 &lt; x &lt; 1 (compare with a practice variant on 1 &lt; x &lt; 2).',
     ar: 'في Q10 المذكرة سابت 5 نواتج من غير حساب نهائي (= ✓) — هنا كلها محسوبة بدقة! وركز في قص حدود التكامل عند [3, 5] وإن P(X=4) = 0 (حفظ!). وفي Q11 خلي بالك إن الصفر جوه الفترة (-2, 1) بيعمل مشكلة رياضية.',
-    erratum: 'Revision PDF pp. 13–16 left 5 answers in Q10 unfinished (= ✓). On pp. 17–18 (Q11), f(x) = c/x² on (−2, 1) has a non-integrable singularity at x = 0 and blind integration yields c = −2/3 < 0 (invalid negative PDF!). The valid exam version on 1 < x < 2 gives c = 2.',
+    erratum: 'Revision PDF pp. 13–16 left 5 answers in Q10 unfinished (= ✓). On pp. 17–18 (Q11), f(x) = c/x² on (−2, 1) has a non-integrable singularity at x = 0 and blind integration yields c = −2/3 < 0 (invalid negative PDF!). A separate practice version on 1 < x < 2 gives c = 2.',
     steps: [
       { tag: 'Q10 · Antiderivative & Direct Sub-parts', html: '&int; (x/8)dx = <strong>x&sup2;/16</strong>.<br/>&bull; P(X&lt;4) = [x&sup2;/16]<sub>3</sub><sup>4</sup> = (16&minus;9)/16 = <span class="hl-ans">7/16 = 0.4375</span><br/>&bull; P(X&gt;3.5) = [x&sup2;/16]<sub>3.5</sub><sup>5</sup> = (25&minus;12.25)/16 = <span class="hl-ans">51/64 = 0.7969</span><br/>&bull; P(X&lt;4.5) = (20.25&minus;9)/16 = <span class="hl-ans">45/64 = 0.7031</span><br/>&bull; P(4&lt;X&lt;5) = (25&minus;16)/16 = <span class="hl-ans">9/16 = 0.5625</span>' },
       { tag: 'Q10 · Point & Clamping Traps', html: '&bull; P(X = 4) = <span class="hl-ans">0</span> (continuous point rule — حفظ!)<br/>&bull; P(3 &lt; X &lt; 7) &rarr; clamp 7 to 5 &rArr; &int;<sub>3</sub><sup>5</sup> = <span class="hl-ans">1</span><br/>&bull; P(2 &lt; X &lt; 3.5) &rarr; clamp 2 to 3 &rArr; (12.25&minus;9)/16 = <span class="hl-ans">13/64 = 0.2031</span>' },
       { tag: 'Q11 · Corrected Domain Check', html: 'PDF mechanical step on (&minus;2, 1) got c = &minus;2/3 (invalid because x=0 diverges and f(x) &lt; 0!). On valid domain <strong>1 &lt; x &lt; 2</strong>: c[&minus;1/x]<sub>1</sub><sup>2</sup> = c/2 = 1 &rArr; <span class="hl-ans">c = 2</span>, E(X) = 2 ln 2 &approx; 1.3863.' },
     ],
-    answer: 'Q10: 0.4375, 0.7969, 0, 0.7031, 0.5625, 1, 0.2031 | Q11 valid (1<x<2): c = 2',
+    answer: 'Q10: 0.4375, 0.7969, 0, 0.7031, 0.5625, 1, 0.2031 | Q11: no valid density as given. Practice variant on (1, 2) gives c = 2',
   },
 
   // ===================== CHAPTER 3 PART 2 =====================
@@ -210,10 +210,10 @@ export const EXAMPLES = [
     title: 'Hypergeometric: 6 of 18 Buildings Violate Code (Sample 4)',
     prompt: '<span class="hl-b">6</span> of <span class="hl-a">18</span> new buildings violate the code. Select <span class="hl-c">4</span> buildings. Find P(none), P(one), P(at least 2), P(at most 2), Mean &mu;, Variance &sigma;&sup2;, SD &sigma;.',
     ar: 'كل المعطيات أعداد بدون إرجاع ← Hypergeometric! ارسم شجرة المجتمع (18 ← 6 و 12) والعينة (4 ← X و 4−X).',
-    erratum: 'Typo on Ch. 3 Part 2 p. 11: Method 2 miscopied f(3)=0.078 as 0.075, giving 0.92 instead of the exact 11/12 = 0.9167.',
+    erratum: 'Typo on Ch. 3 Part 2 p. 11: Method 2 miscopied f(3)=0.078 as 0.075, but the final 0.92 agrees with 11/12 to two decimals.',
     steps: [
       { tag: 'Step 1 · PMF Setup', html: 'N = 18, N<sub>p</sub> = 6, N<sub>q</sub> = 12, n = 4 (<sup>18</sup>C<sub>4</sub> = 3060).<br/>f(x) = (<sup>6</sup>C<sub>x</sub> &middot; <sup>12</sup>C<sub>4&minus;x</sub>) / <sup>18</sup>C<sub>4</sub>.' },
-      { tag: 'Step 2 · Probabilities', html: '&bull; P(0) = 495/3060 = <span class="hl-ans">0.1618</span> &bull; P(1) = 1320/3060 = <span class="hl-ans">0.4314</span><br/>&bull; P(X &ge; 2) = 1 &minus; [f(0)+f(1)] = 1245/3060 = <span class="hl-ans">0.4069</span><br/>&bull; P(X &le; 2) = f(0)+f(1)+f(2) = 2805/3060 = <span class="hl-ans">0.9167</span> (PDF typo: 0.92)' },
+      { tag: 'Step 2 · Probabilities', html: '&bull; P(0) = 495/3060 = <span class="hl-ans">0.1618</span> &bull; P(1) = 1320/3060 = <span class="hl-ans">0.4314</span><br/>&bull; P(X &ge; 2) = 1 &minus; [f(0)+f(1)] = 1245/3060 = <span class="hl-ans">0.4069</span><br/>&bull; P(X &le; 2) = f(0)+f(1)+f(2) = 2805/3060 = <span class="hl-ans">0.9167</span> (0.92 to two decimals)' },
       { tag: 'Step 3 · Mean, Variance & SD', html: '&mu; = 4(6/18) = <strong>1.333</strong> &bull; &sigma;&sup2; = 4(6/18)(12/18)(14/17) = <strong>0.732</strong> &bull; &sigma; = <strong>0.856</strong>.' },
     ],
     answer: 'P(0)=0.1618, P(1)=0.4314, P(≥2)=0.4069, P(≤2)=0.9167, μ=1.333, σ²=0.732',
@@ -238,10 +238,10 @@ export const EXAMPLES = [
     source: 'Ch. 3 Part 2 · pp. 26–33',
     title: 'Binomial Pack: Target Shots, 5 Coins, 1000 Shafts (H→B) & Solved HW2 (Zagazig Cars)',
     prompt: '1) Target p=0.3, n=4: P(&ge;3 hits).<br/>2) Fair coin, n=5: P(3 Heads).<br/>3) 1000 shafts (150 defective), sample 20: P(&le;1 defective).<br/>4) <strong>HW2 Solved:</strong> 75% Zagazig cars, next 5 cars: P(at least 2 from OUT of Zagazig).',
-    ar: 'في مسألة 1000 عمود: المجتمع N = 1000 > 30 ← نحوّلها Binomial بنسبة p = 150/1000 = 0.15! وفي عربيات الزقازيق (HW2) استخدم المكملة 1 − [f(4)+f(5)] توفر نص الوقت.',
+    ar: 'في مسألة 1000 عمود: العينة ٢٪ من المجتمع، فنقرّبها بتوزيع Binomial بنسبة p = 150/1000 = 0.15! وفي عربيات الزقازيق (HW2) استخدم المكملة 1 − [f(4)+f(5)] توفر نص الوقت.',
     steps: [
       { tag: '1 & 2 · Shots & Fair Coin', html: '&bull; Shots (n=4, p=0.3): f(3)+f(4) = 4(0.3)&sup3;(0.7) + (0.3)<sup>4</sup> = 0.0756 + 0.0081 = <span class="hl-ans">0.0837</span>.<br/>&bull; Coin (n=5, p=0.5): <sup>5</sup>C<sub>3</sub>(0.5)<sup>5</sup> = 10/32 = <span class="hl-ans">0.3125</span>.' },
-      { tag: '3 · 1000 Shafts (Hyper → Binomial)', html: 'Since N = 1000 &gt; 30 &rArr; Binomial with p = 150/1000 = <strong>0.15</strong>, q = 0.85, n = 20:<br/>P(X &le; 1) = (0.85)<sup>20</sup> + 20(0.15)(0.85)<sup>19</sup> = 0.03876 + 0.13680 = <span class="hl-ans">0.1756</span> (PDF: 0.1755).' },
+      { tag: '3 · 1000 Shafts (Hyper → Binomial)', html: 'The sample is 2% of the lot. Use the course binomial approximation with p = 150/1000 = <strong>0.15</strong>, q = 0.85, n = 20:<br/>P(X &le; 1) = (0.85)<sup>20</sup> + 20(0.15)(0.85)<sup>19</sup> = 0.03876 + 0.13680 = <span class="hl-ans">0.1756</span> (PDF: 0.1755).' },
       { tag: '4 · Solved HW2 (Zagazig Checkpoint)', html: 'X = Zagazig cars (p=0.75, n=5). Out-of-Zagazig = 5&minus;X &ge; 2 &hArr; X &le; 3:<br/>P(X &le; 3) = 1 &minus; [f(4)+f(5)] = 1 &minus; [5(0.75)<sup>4</sup>(0.25) + (0.75)<sup>5</sup>] = 1 &minus; [0.3955 + 0.2373] = <span class="hl-ans">0.3672</span>.' },
     ],
     answer: 'Shots: 0.0837 | Coin: 0.3125 | 1000 Shafts: 0.1756 | Zagazig HW2: 0.3672',

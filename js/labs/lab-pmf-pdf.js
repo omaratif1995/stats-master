@@ -1,3 +1,4 @@
+import { paintLab } from './paint.js';
 import { fmt } from '../math.js';
 
 const MODELS = {
@@ -55,9 +56,10 @@ export function mountPmfPdfLab(container) {
   let lo = MODELS[key].defLo;
   let hi = MODELS[key].defHi;
 
-  function render() {
+  function render(sliding = false) {
     const m = MODELS[key];
     let stageHTML = '';
+    let answer;
     let resultHTML = '';
 
     if (m.type === 'discrete') {
@@ -68,6 +70,7 @@ export function mountPmfPdfLab(container) {
         return pt.x > discK;
       });
       const prob = matched.reduce((s, p) => s + p.p, 0);
+      answer = m.valid ? `P(X ${discOp.replace('<=','≤').replace('>=','≥')} ${discK}) = ${fmt(prob,4)}` : 'Invalid PMF · sum = 4/3';
       const maxP = 0.5;
       const W = 580, H = 220, padL = 48, padB = 38, padT = 24, plotH = H - padT - padB;
       const barW = 70, gap = 46;
@@ -125,6 +128,7 @@ export function mountPmfPdfLab(container) {
       const clampLo = Math.max(m.a, Math.min(m.b, lo));
       const clampHi = Math.max(m.a, Math.min(m.b, hi));
       const area = clampHi > clampLo ? m.cdf(clampLo, clampHi) : 0;
+      answer = 'Area = ' + fmt(area, 4);
       const clamped = lo < m.a || hi > m.b;
 
       const W = 580, H = 225, padL = 48, padR = 24, padT = 24, padB = 42;
@@ -166,18 +170,18 @@ export function mountPmfPdfLab(container) {
           <line x1="${xOf(hi)}" y1="${padT + 10}" x2="${xOf(hi)}" y2="${yOf(0)}" stroke="var(--amber)" stroke-width="1.8"/>
           <text x="${xOf(m.a)}" y="${yOf(0) + 18}" text-anchor="middle" class="tick" style="fill:var(--teal);font-weight:700;">a=${m.a}</text>
           <text x="${xOf(m.b)}" y="${yOf(0) + 18}" text-anchor="middle" class="tick" style="fill:var(--teal);font-weight:700;">b=${m.b}</text>
-          <text x="${W / 2}" y="${H - 6}" text-anchor="middle" class="tick">${m.formulaText}</text>
+          <text x="${W / 2}" y="${H - 6}" text-anchor="middle" class="tick">${m.formulaText.replaceAll('<','&lt;')}</text>
         </svg>
       `;
 
       resultHTML = `
         <div class="lab-controls mt-12">
           <div class="ctrl-group">
-            <label>Requested Lower Bound <span>${fmt(lo, 2)}</span></label>
+            <label>Lower limit <span>${fmt(lo, 2)}</span></label>
             <input type="range" min="${m.minSlider}" max="${m.maxSlider}" step="${m.step}" value="${lo}" id="c-lo"/>
           </div>
           <div class="ctrl-group">
-            <label>Requested Upper Bound <span>${fmt(hi, 2)}</span></label>
+            <label>Upper limit <span>${fmt(hi, 2)}</span></label>
             <input type="range" min="${m.minSlider}" max="${m.maxSlider}" step="${m.step}" value="${hi}" id="c-hi"/>
           </div>
         </div>
@@ -194,7 +198,7 @@ export function mountPmfPdfLab(container) {
       `;
     }
 
-    container.innerHTML = `
+    paintLab(container, `
       <div class="lab-box">
         <div class="lab-head">
           <div>
@@ -204,7 +208,7 @@ export function mountPmfPdfLab(container) {
         </div>
         <div class="chip-row">
           ${Object.entries(MODELS).map(([k, v]) => `
-            <button class="chip ${key === k ? 'active' : ''}" data-mk="${k}" type="button">${v.title.split('(')[0].trim()}</button>
+            <button class="chip ${key === k ? 'active' : ''}" data-mk="${k}" type="button">${v.title.replace(/^.*?: /,'').replace(/ \([^()]*\)$/,'')}</button>
           `).join('')}
         </div>
         <div class="svg-stage">${stageHTML}</div>
@@ -213,7 +217,8 @@ export function mountPmfPdfLab(container) {
           <strong>الفرق الجوهري:</strong> في الـ <strong>Discrete</strong> العلامة (&lt; ولا &le;) بتفرق جداً وبنجمع نقط صحيحة. في الـ <strong>Continuous</strong> علامة &lt; زي &le; بالظبط، واحتمال أي نقطة واحدة <strong>P(X = c) = 0</strong>، ولو حدود التكامل طلعت بره الفترة الأصلية بنقصها عند حدود الفترة!
         </div>
       </div>
-    `;
+    `, sliding, answer);
+    if (sliding) return;
 
     container.querySelectorAll('[data-mk]').forEach(b => {
       b.addEventListener('click', () => {
@@ -226,11 +231,11 @@ export function mountPmfPdfLab(container) {
     const dOp = container.querySelector('#d-op');
     if (dOp) dOp.addEventListener('change', () => { discOp = dOp.value; render(); });
     const dK = container.querySelector('#d-k');
-    if (dK) dK.addEventListener('input', () => { discK = Number(dK.value); render(); });
+    if (dK) dK.addEventListener('input', () => { discK = Number(dK.value); render(true); });
     const cLo = container.querySelector('#c-lo');
-    if (cLo) cLo.addEventListener('input', () => { lo = Number(cLo.value); if (lo > hi) hi = lo; render(); });
+    if (cLo) cLo.addEventListener('input', () => { lo = Number(cLo.value); if (lo > hi) hi = lo; render(true); });
     const cHi = container.querySelector('#c-hi');
-    if (cHi) cHi.addEventListener('input', () => { hi = Number(cHi.value); if (hi < lo) lo = hi; render(); });
+    if (cHi) cHi.addEventListener('input', () => { hi = Number(cHi.value); if (hi < lo) lo = hi; render(true); });
   }
 
   render();

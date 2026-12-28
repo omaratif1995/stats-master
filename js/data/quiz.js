@@ -23,10 +23,10 @@ export const EXAM_QUESTIONS = [
   },
   {
     id: 'q3', ch: 'ch1', trap: true,
-    q: 'By Sturges’ Law k = 1 + 3.3 log₁₀(n) for n = 20 items, k = 5.29. How many classes MUST you use?',
+    q: 'By Sturges’ Law k = 1 + 3.3 log₁₀(n) for n = 20 items, k = 5.29. Under the course rounding convention, how many classes do you use?',
     options: ['5 classes (round to nearest)', '6 classes (ALWAYS round UP)', '4 classes', '5.29 classes'],
     correct: 1,
-    hint: 'Rounding down makes the last class too small to contain x_max.',
+    hint: 'Use the rounding convention from the grouped-data lesson.',
     explain: 'Both Sturges k and Class Width C = R/k are ALWAYS rounded UP (5.29 → 6 classes).',
     ar: 'عدد الفئات k وعرض الفئة C لازم دايماً نقربهم بالزيادة (Round UP)!',
   },
@@ -50,11 +50,11 @@ export const EXAM_QUESTIONS = [
   },
   {
     id: 'q6', ch: 'ch1', trap: false,
-    q: 'Which dispersion measure is BEST for comparing consistency across two datasets with different means/units?',
+    q: 'Which dispersion measure is BEST for comparing consistency across positive measurements with meaningful zero points and different means?',
     options: ['Range', 'Coefficient of Variation (CV = s/x̄ × 100%)', 'Sum of frequencies', 'Class width C'],
     correct: 1,
     hint: 'Lower relative spread % means better stability.',
-    explain: 'CV is dimensionless and measures spread relative to the mean; lower CV = more consistent (Range is the worst).',
+    explain: 'CV is dimensionless and measures spread relative to the mean; lower CV means less relative variation.',
     ar: 'معامل الاختلاف CV هو أفضل مقياس للمقارنة وكل ما يقل يبقى التشتت أقل والبيانات أثبت.',
   },
 
@@ -64,9 +64,9 @@ export const EXAM_QUESTIONS = [
     q: 'How many ways can 5 distinct basketball positions be filled from 9 players who can play ANY position?',
     options: ['⁹C₅ = 126', '⁹P₃ = 504', '⁹P₅ = 15,120', '9 × 5 = 45'],
     correct: 2,
-    hint: 'Keyword "any" + distinct positions → order matters (Permutation nPr, with r = 5!).',
+    hint: 'Distinct positions → order matters (Permutation nPr, with r = 5!).',
     explain: 'Order matters → ⁹P₅ = 9!/4! = 15,120. (Watch out: the handwritten PDF accidentally used r = 3 to get 504!)',
-    ar: 'كلمة any وتوزيع على 5 مراكز ← تباديل ⁹P₅ = 15,120 (احذر غلطة المذكرة اللي كتبت r=3!).',
+    ar: 'توزيع على 5 مراكز ← تباديل ⁹P₅ = 15,120 (احذر غلطة المذكرة اللي كتبت r=3!).',
   },
   {
     id: 'q8', ch: 'ch2', trap: false,
@@ -131,7 +131,7 @@ export const EXAM_QUESTIONS = [
     correct: 1,
     hint: 'Subtract the previous cumulative F from 1 — watch the decimal places!',
     explain: 'f(2) = F(2) − F(1) = 1 − 0.997 = 0.003. (Watch out: Revision PDF p. 12 boxed a typo 0.03!)',
-    ar: 'اطرح التراكمي من اللي قبله: 1 − 0.997 = 0.003 (خد بالك المذكرة نسيت صفر وكتبتها 0.03!).',
+    ar: 'اطرح التراكمي السابق من الحالي: 1 − 0.997 = 0.003 (خد بالك المذكرة نسيت صفر وكتبتها 0.03!).',
   },
   {
     id: 'q15', ch: 'ch3p1', trap: true,
@@ -159,8 +159,8 @@ export const EXAM_QUESTIONS = [
     options: ['Exact Hypergeometric only', 'Convert to Binomial (p = 0.15, n = 20) since N > 30', 'Poisson with λ = 150', 'Normal distribution'],
     correct: 1,
     hint: 'Check the course threshold on population size N!',
-    explain: 'When N > 30 (here N = 1000), convert Hypergeometric to Binomial using p = Np/N = 150/1000 = 0.15.',
-    ar: 'طالما حجم المجتمع N أكبر من 30 نحوّل الـ Hypergeometric إلى Binomial بنسبة p = 150/1000 = 0.15.',
+    explain: 'The course uses a binomial approximation with p = 150/1000 = 0.15. Only 2% is sampled. The exact model is still hypergeometric.',
+    ar: 'هنا العينة ٢٪ بس، فبنقرّب بذي الحدين. النموذج الدقيق يفضل فوق الهندسي.',
   },
   {
     id: 'q18', ch: 'ch3p2', trap: true,
@@ -229,7 +229,7 @@ export const EXAM_QUESTIONS = [
   },
 ];
 
-// Infinite Number-Randomized Practice Problem Generator (8 Core Exam Archetypes)
+// Infinite Number-Randomized Practice Problem Generator (10 problem types)
 function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
 function pick(arr) { return arr[randInt(0, arr.length - 1)]; }
 
@@ -246,7 +246,8 @@ export function generateFreshProblem(topic = 'any') {
     const median = sorted[3];
     const mean = arr.reduce((s, v) => s + v, 0) / 7;
     return {
-      tag: 'Ch. 1 · Raw Data',
+      fields: [['Range',range,0],['Median',median,0],['Mean',mean,3]],
+      tag: 'Ch. 1 · Raw data',
       prompt: `For the sample dataset { ${arr.join(', ')} }, find the <strong>Range</strong>, <strong>Median</strong>, and <strong>Mean</strong>.`,
       hint1: 'Sort the 7 numbers in ascending order first! Range = max − min; Median = 4th sorted value.',
       hint2: `Sorted: { ${sorted.join(', ')} }. Sum = ${arr.reduce((s, v) => s + v, 0)}, n = 7.`,
@@ -260,6 +261,7 @@ export function generateFreshProblem(topic = 'any') {
     const isPerm = Math.random() < 0.5;
     const ans = isPerm ? nPr(n, r) : nCr(n, r);
     return {
+      fields: [['Ways',ans,0]],
       tag: 'Ch. 2 · Counting',
       prompt: isPerm
         ? `How many ways can we select <strong>${r}</strong> books from <strong>${n}</strong> distinct books and <strong>arrange</strong> them on a shelf?`
@@ -279,6 +281,7 @@ export function generateFreshProblem(topic = 'any') {
     const pG = 1 - pD;
     const pCG = (pC * (1 - dC)) / pG;
     return {
+      fields: [['P(defective)',pD],['P(C | good)',pCG]],
       tag: 'Ch. 2 · Bayes Tree',
       prompt: `Three plants A, B, C produce <strong>${Math.round(pA * 100)}%, ${Math.round(pB * 100)}%, ${Math.round(pC * 100)}%</strong> of items with defective rates <strong>${dA}, ${dB}, ${dC}</strong>. Find P(Defective) and P(Plant C | Good).`,
       hint1: 'Draw the 3-branch tree: multiply along each path and sum to get P(D), then P(Good) = 1 − P(D).',
@@ -293,6 +296,7 @@ export function generateFreshProblem(topic = 'any') {
     const sumNum = (m * (m + 1)) / 2;
     const mu = (m * (m + 1) * (2 * m + 1)) / (6 * sumNum);
     return {
+      fields: [['k',sumNum,0],['Mean',mu]],
       tag: 'Ch. 3 Part 1 · Discrete PMF',
       prompt: `Given discrete PMF <strong>f(x) = x / k</strong> for x = 1, 2, …, ${m}, find constant <strong>k</strong> and the mean <strong>μ = E(X)</strong>.`,
       hint1: 'Condition 2 of a PMF: ∑ f(x) = 1 → sum 1/k + 2/k + … + m/k = 1.',
@@ -308,6 +312,7 @@ export function generateFreshProblem(topic = 'any') {
     const cut = a + 1;
     const pInside = (cut * cut - a * a) / (2 * norm);
     return {
+      fields: [[`P(X = ${cut})`,0],['Interval probability',pInside]],
       tag: 'Ch. 3 Part 1 · Continuous PDF',
       prompt: `Given valid PDF <strong>f(x) = x / ${norm}</strong> on <strong>${a} &lt; x &lt; ${b}</strong>, find <strong>P(X = ${cut})</strong> and <strong>P(${a - 1} &lt; X &lt; ${cut})</strong>.`,
       hint1: 'Single point in continuous = 0 ALWAYS! And clamp the out-of-domain lower bound to a = ' + a + '!',
@@ -323,6 +328,7 @@ export function generateFreshProblem(topic = 'any') {
     const p1 = hypergeomPMF(1, N, Np, n);
     const pGe2 = 1 - p0 - p1;
     return {
+      fields: [['P(none)',p0],['P(at least 2)',pGe2]],
       tag: 'Ch. 3 Part 2 · Hypergeometric',
       prompt: `A lot of <strong>${N}</strong> parts contains <strong>${Np}</strong> defectives. A sample of <strong>${n}</strong> is drawn without replacement. Find <strong>P(none defective)</strong> and <strong>P(at least 2 defective)</strong>.`,
       hint1: 'All counts + without replacement → Hypergeometric! f(x) = (NpCx · NqC(n−x)) / NCn.',
@@ -337,6 +343,7 @@ export function generateFreshProblem(topic = 'any') {
     const q = +(1 - p).toFixed(2);
     const pGe2 = 1 - binomialPMF(0, n, p) - binomialPMF(1, n, p);
     return {
+      fields: [['P(at least 2)',pGe2],['Expected hits',n*p]],
       tag: 'Ch. 3 Part 2 · Binomial',
       prompt: `The probability of hitting a target on a single shot is <strong>${p}</strong>. In <strong>${n}</strong> independent shots, find <strong>P(at least 2 hits)</strong> and the expected hits <strong>μ</strong>.`,
       hint1: 'Constant probability p with independent trials → Binomial! Use complement 1 − [f(0) + f(1)].',
@@ -352,8 +359,9 @@ export function generateFreshProblem(topic = 'any') {
     const k = pick([2, 3]);
     const ans = poissonPMF(k, lam);
     return {
+      fields: [['Probability',ans]],
       tag: 'Ch. 3 Part 2 · Poisson',
-      prompt: `Cars arrive at a toll booth at an average rate of <strong>${rate} per hour</strong>. Find the probability of exactly <strong>${k}</strong> cars arriving in <strong>${hrs} hour(s)</strong>.`,
+      prompt: `Cars arrive at a toll booth according to a Poisson process at a rate of <strong>${rate} per hour</strong>. Find the probability of exactly <strong>${k}</strong> cars arriving in <strong>${hrs} hour(s)</strong>.`,
       hint1: 'Rate per hour → Poisson! Check if time changed and scale λ via cross-multiplication.',
       hint2: `λ = ${rate} × ${hrs} = ${lam}. Formula: f(${k}) = e^(−${lam}) · ${lam}^${k} / ${k}!`,
       solution: `f(${k}) = e<sup>&minus;${lam}</sup> &middot; ${lam}<sup>${k}</sup> / ${k}! = <strong>${fmt(ans, 4)}</strong>.`,
@@ -370,8 +378,9 @@ export function generateFreshProblem(topic = 'any') {
     const phi = zTableLookup(az);
     const ans = isGt ? (zSteps >= 0 ? 1 - phi : phi) : (zSteps >= 0 ? phi : 1 - phi);
     return {
+      fields: [['Probability',ans]],
       tag: 'Ch. 3 Part 3 · Normal (Forward)',
-      prompt: `Lifetimes follow Normal with <strong>μ = ${mu}</strong>, <strong>σ = ${sig}</strong>. Find <strong>P(X ${isGt ? '>' : '<'} ${xVal})</strong>.`,
+      prompt: `Measurements follow a normal distribution with <strong>μ = ${mu}</strong>, <strong>σ = ${sig}</strong>. Find <strong>P(X ${isGt ? '>' : '<'} ${xVal})</strong>.`,
       hint1: 'Standardize first: Z = (X − μ) / σ, then apply positive left-tail Z-table + mirror rule.',
       hint2: `Z = (${xVal} − ${mu}) / ${sig} = ${zSteps.toFixed(2)}. Table Φ(${az.toFixed(2)}) = ${phi.toFixed(4)}.`,
       solution: `P(Z ${isGt ? '>' : '<'} ${zSteps.toFixed(2)}) = <strong>${ans.toFixed(4)}</strong>.`,
@@ -380,10 +389,11 @@ export function generateFreshProblem(topic = 'any') {
   }
 
   // normal_inv
-  const rightArea = pick([0.05, 0.10, 0.15, 0.20, 0.25]);
+  const rightArea = pick([0.04, 0.10, 0.15, 0.20, 0.25]);
   const leftArea = +(1 - rightArea).toFixed(4);
   const hit = zTableInverseClosest(leftArea);
   return {
+    fields: [['Z score',hit.z,2]],
     tag: 'Ch. 3 Part 3 · Normal (Inverse)',
     prompt: `Find <strong>z₀</strong> such that <strong>P(Z &gt; z₀) = ${rightArea.toFixed(2)}</strong> using the positive left-tail Z-table.`,
     hint1: 'Convert right tail to left tail first: P(Z < z₀) = 1 − right tail!',

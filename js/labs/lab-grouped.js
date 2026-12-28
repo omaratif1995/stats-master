@@ -1,8 +1,9 @@
+import { paintLab } from './paint.js';
 import { computeGroupedStats, fmt } from '../math.js';
 
 const PRESETS = {
   fruits: {
-    title: '2023 Mechatronics Final — 20 Canned Fruits (oz)',
+    title: '2023 Mechatronics Final — 20 fruits (oz)',
     note: 'C = 0.3, k = 6, Range = 1.6 (notes table f = [2,2,9,4,2,1])',
     classes: [
       { label: '19.3–19.5', ll: 19.3, ul: 19.5, lb: 19.25, ub: 19.55, x: 19.4, f: 2 },
@@ -36,7 +37,7 @@ export function mountGroupedLab(container) {
   let showModeX = true;
   let probeRatio = 0.45; // 0..1 along LB..UB span for ogive lookup
 
-  function render() {
+  function render(sliding = false) {
     const st = computeGroupedStats(classes);
     const minLB = classes[0].lb;
     const maxUB = classes[classes.length - 1].ub;
@@ -56,25 +57,25 @@ export function mountGroupedLab(container) {
     }
     const moreAtProbe = st.n - lessAtProbe;
 
-    container.innerHTML = `
+    paintLab(container, `
       <div class="lab-box">
         <div class="lab-head">
           <div>
             <span class="badge badge-blue">Interactive Lab 1 &middot; Ch. 1</span>
-            <h3 style="margin-top:4px;">Histogram, Mode X-Crossing &amp; Ogive Median</h3>
+            <h3 style="margin-top:4px;">Explore grouped data</h3>
           </div>
           <div class="chip-row" style="margin:0;">
-            <button class="chip ${presetKey === 'fruits' ? 'active' : ''}" data-preset="fruits" type="button">20 Canned Fruits</button>
-            <button class="chip ${presetKey === 'lecture50' ? 'active' : ''}" data-preset="lecture50" type="button">50 Values (Lec 2–3)</button>
+            <button class="chip ${presetKey === 'fruits' ? 'active' : ''}" data-preset="fruits" type="button">20 fruits</button>
+            <button class="chip ${presetKey === 'lecture50' ? 'active' : ''}" data-preset="lecture50" type="button">50 values</button>
           </div>
         </div>
 
         <div class="chip-row">
-          <button class="chip ${viewMode === 'histogram' ? 'active' : ''}" data-view="histogram" type="button">📊 Histogram + Mode X</button>
-          <button class="chip ${viewMode === 'ogive' ? 'active' : ''}" data-view="ogive" type="button">📈 Less/More Ogives + Median</button>
+          <button class="chip ${viewMode === 'histogram' ? 'active' : ''}" data-view="histogram" type="button">Histogram</button>
+          <button class="chip ${viewMode === 'ogive' ? 'active' : ''}" data-view="ogive" type="button">Ogives</button>
           ${viewMode === 'histogram' ? `
-            <button class="chip ${showPoly ? 'active' : ''}" data-toggle="poly" type="button">Frequency Polygon</button>
-            <button class="chip ${showModeX ? 'active' : ''}" data-toggle="modex" type="button">Mode X-Crossing</button>
+            <button class="chip ${showPoly ? 'active' : ''}" data-toggle="poly" type="button">Polygon</button>
+            <button class="chip ${showModeX ? 'active' : ''}" data-toggle="modex" type="button">Mode lines</button>
           ` : ''}
         </div>
 
@@ -85,7 +86,7 @@ export function mountGroupedLab(container) {
         ${viewMode === 'ogive' ? `
           <div class="lab-controls mt-12">
             <div class="ctrl-group" style="grid-column:1 / -1;">
-              <label>Drag X-Axis Probe (read "Less Than" vs "More Than" directly off curves) <span>X = ${fmt(probeX, 2)}</span></label>
+              <label>Move the probe <span>X = ${fmt(probeX, 2)}</span></label>
               <input type="range" min="0" max="1" step="0.005" value="${probeRatio}" id="ogive-probe" />
             </div>
             <div class="kpi"><div class="kpi-lbl">Count &lt; ${fmt(probeX, 2)}</div><div class="kpi-val">${fmt(lessAtProbe, 1)} / ${st.n}</div></div>
@@ -104,7 +105,7 @@ export function mountGroupedLab(container) {
 
         <div class="kpi-strip">
           <div class="kpi"><div class="kpi-lbl">Mean x&#772;</div><div class="kpi-val">${fmt(st.mean, 3)}</div></div>
-          <div class="kpi green"><div class="kpi-lbl">Mode x&#770;</div><div class="kpi-val">${fmt(st.mode, 3)}</div></div>
+          <div class="kpi green"><div class="kpi-lbl">Mode x&#770;</div><div class="kpi-val">${st.tiedMode?'Tie':fmt(st.mode, 3)}</div></div>
           <div class="kpi teal"><div class="kpi-lbl">Median x&#771;</div><div class="kpi-val">${fmt(st.median, 3)}</div></div>
           <div class="kpi"><div class="kpi-lbl">Variance s&sup2;</div><div class="kpi-val">${fmt(st.variance, 3)}</div></div>
           <div class="kpi"><div class="kpi-lbl">Std Dev s</div><div class="kpi-val">${fmt(st.sd, 3)}</div></div>
@@ -113,9 +114,9 @@ export function mountGroupedLab(container) {
 
         <div class="eq-box mt-12">
           <div>
-            <div class="eq-label">Live Analytical Verification</div>
+            <div class="eq-label">Working from the bin midpoints</div>
             <div class="eq-math" style="margin-top:4px;">
-              Mode = <span class="hl-a">${fmt(st.rows[st.modalIdx].lb, 2)}</span> + <span class="hl-b">${fmt(st.width, 2)}</span> &middot; (<span class="hl-c">${st.d1}</span> / (${st.d1} + ${st.d2})) = <span class="hl-ans">${fmt(st.mode, 3)}</span>
+              ${st.tiedMode ? 'Several bins share the maximum frequency. There is no unique modal class.' : `Mode = <span class="hl-a">${fmt(st.rows[st.modalIdx].lb, 2)}</span> + <span class="hl-b">${fmt(st.width, 2)}</span> &middot; (<span class="hl-c">${st.d1}</span> / (${st.d1} + ${st.d2})) = <span class="hl-ans">${fmt(st.mode, 3)}</span>`}
             </div>
             <div class="eq-math" style="margin-top:5px;">
               Median = <span class="hl-a">${fmt(st.rows[st.medIdx].lb, 2)}</span> + <span class="hl-b">${fmt(st.width, 2)}</span> &middot; ((${fmt(st.halfN, 1)} &minus; ${st.fMedPrev}) / ${st.fMed}) = <span class="hl-ans">${fmt(st.median, 3)}</span>
@@ -130,7 +131,8 @@ export function mountGroupedLab(container) {
           <strong>خدعة الامتحان:</strong> في قانون الـ Mode والـ Median دايماً نستخدم الـ <strong>LB (الحد الحقيقي الأدنى)</strong> مش الـ LL! وفي الـ Ogive لازم منحنى الـ Less-than والـ More-than يتقاطعوا بالظبط عند ارتفاع <strong>n/2 = ${fmt(st.halfN, 1)}</strong>.
         </div>
       </div>
-    `;
+    `, sliding, viewMode === 'histogram' ? 'Median ≈ ' + fmt(st.median,3) : 'Below X ≈ ' + fmt(lessAtProbe,1) + ' of ' + st.n);
+    if (sliding) return;
 
     container.querySelectorAll('[data-preset]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -152,13 +154,13 @@ export function mountGroupedLab(container) {
     container.querySelectorAll('[data-fidx]').forEach(inp => {
       inp.addEventListener('input', () => {
         classes[Number(inp.dataset.fidx)].f = Number(inp.value);
-        if (classes.every(c => c.f === 0)) classes[0].f = 1;
-        render();
+        if (classes.every(c => c.f === 0)) classes[Number(inp.dataset.fidx)].f = 1;
+        render(true);
       });
     });
     const probeEl = container.querySelector('#ogive-probe');
     if (probeEl) {
-      probeEl.addEventListener('input', () => { probeRatio = Number(probeEl.value); render(); });
+      probeEl.addEventListener('input', () => { probeRatio = Number(probeEl.value); render(true); });
     }
   }
 
@@ -195,7 +197,7 @@ function renderHistogramSVG(st, showPoly, showModeX) {
     const x = barX(i);
     const y = yOf(r.f);
     const h = padT + plotH - y;
-    const isModal = i === st.modalIdx;
+    const isModal = r.f === st.fMode;
     bars += `
       <rect x="${x}" y="${y}" width="${slotW}" height="${h}"
         fill="${isModal ? 'var(--bg-soft-blue)' : 'var(--svg-bar-muted)'}"
@@ -229,7 +231,7 @@ function renderHistogramSVG(st, showPoly, showModeX) {
   }
 
   let modeOverlay = '';
-  if (showModeX && st.fMode > 0) {
+  if (showModeX && !st.tiedMode && st.fMode > 0) {
     const m = st.modalIdx;
     const xL = barX(m);
     const xR = xL + slotW;

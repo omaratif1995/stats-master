@@ -1,3 +1,4 @@
+import { paintLab } from './paint.js';
 import { hypergeomPMF, binomialPMF, poissonPMF, fmt } from '../math.js';
 
 const PRESETS = [
@@ -23,14 +24,14 @@ export function mountDiscreteLab(container) {
   let k = 2;
   let activePreset = 'buildings';
 
-  function render() {
+  function render(sliding = false) {
     let bars = [];
     let mu = 0, varX = 0, sd = 0, formulaHTML = '', hintHTML = '';
-    const lam = +(lamBase * (t2 / t1)).toFixed(4);
+    const lam = lamBase * t2 / t1;
 
     if (dist === 'hyper') {
       Np = Math.min(Np, N);
-      n = Math.min(n, N);
+      n = Math.min(n, N, 15);
       k = Math.min(k, n);
       const Nq = N - Np;
       const pEq = Np / N, qEq = Nq / N;
@@ -39,7 +40,7 @@ export function mountDiscreteLab(container) {
       sd = Math.sqrt(Math.max(0, varX));
       for (let x = 0; x <= n; x++) bars.push({ x, prob: hypergeomPMF(x, N, Np, n) });
       formulaHTML = `f(x) = (<sup>${Np}</sup>C<sub>x</sub> &middot; <sup>${Nq}</sup>C<sub>${n}&minus;x</sub>) / <sup>${N}</sup>C<sub>${n}</sub>`;
-      if (N > 30) hintHTML = `<div class="callout trap mt-8"><strong>N &gt; 30 Course Rule:</strong> Convert Hypergeometric &rarr; Binomial with p = ${Np}/${N} = ${fmt(pEq, 3)}, q = ${fmt(qEq, 3)}!</div>`;
+      if (N > 30) hintHTML = `<div class="callout trap mt-8"><strong>N &gt; 30 Course Rule:</strong> The exact calculation above uses the hypergeometric model. For a small sampling fraction, the course approximates it with a binomial model using p = ${Np}/${N} = ${fmt(pEq, 3)}, q = ${fmt(qEq, 3)}!</div>`;
     } else if (dist === 'binom') {
       k = Math.min(k, n);
       const q = +(1 - p).toFixed(4);
@@ -84,14 +85,14 @@ export function mountDiscreteLab(container) {
         <rect x="${cx - bw / 2}" y="${y}" width="${bw}" height="${bh}" rx="4"
           fill="${isHi ? 'var(--primary)' : 'var(--svg-bar-muted)'}"
           stroke="${isHi ? 'var(--primary-dark)' : 'var(--svg-bar-stroke)'}" stroke-width="1"/>
-        ${bars.length <= 16 ? `<text x="${cx}" y="${y - 5}" text-anchor="middle" class="tick" style="font-size:10px;fill:${isHi ? 'var(--primary)' : 'var(--text-muted)'};">${b.prob >= 0.001 ? b.prob.toFixed(3) : b.prob.toExponential(1)}</text>` : ''}
-        ${bars.length <= 22 || i % 2 === 0 ? `<text x="${cx}" y="${padT + plotH + 17}" text-anchor="middle" class="tick" style="${isHi ? 'fill:var(--primary);font-weight:700;' : ''}">${b.x}</text>` : ''}
+        ${bars.length <= 9 ? `<text x="${cx}" y="${y - 5}" text-anchor="middle" class="tick" style="font-size:10px;fill:${isHi ? 'var(--primary)' : 'var(--text-muted)'};">${b.prob >= 0.001 ? b.prob.toFixed(3) : b.prob.toExponential(1)}</text>` : ''}
+        ${i % Math.ceil(bars.length / 14) === 0 ? `<text x="${cx}" y="${padT + plotH + 17}" text-anchor="middle" class="tick" style="${isHi ? 'fill:var(--primary);font-weight:700;' : ''}">${b.x}</text>` : ''}
       `;
     }).join('');
 
     const opText = op === '=' ? `P(X = ${k})` : op === '<=' ? `P(X ≤ ${k})` : `P(X ≥ ${k})`;
 
-    container.innerHTML = `
+    paintLab(container, `
       <div class="lab-box">
         <div class="lab-head">
           <div>
@@ -99,9 +100,9 @@ export function mountDiscreteLab(container) {
             <h3 style="margin-top:4px;">Hypergeometric, Binomial &amp; Poisson Live Lab</h3>
           </div>
           <div class="chip-row" style="margin:0;">
-            <button class="chip ${dist === 'hyper' ? 'active' : ''}" data-dist="hyper" type="button">Hypergeometric (أعداد)</button>
-            <button class="chip ${dist === 'binom' ? 'active' : ''}" data-dist="binom" type="button">Binomial (نسب)</button>
-            <button class="chip ${dist === 'poisson' ? 'active' : ''}" data-dist="poisson" type="button">Poisson (معدلات)</button>
+            <button class="chip ${dist === 'hyper' ? 'active' : ''}" data-dist="hyper" type="button">Hypergeometric</button>
+            <button class="chip ${dist === 'binom' ? 'active' : ''}" data-dist="binom" type="button">Binomial</button>
+            <button class="chip ${dist === 'poisson' ? 'active' : ''}" data-dist="poisson" type="button">Poisson</button>
           </div>
         </div>
 
@@ -114,7 +115,7 @@ export function mountDiscreteLab(container) {
             <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1.6"/>
             <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1.6"/>
             ${barSVG}
-            <text x="${W / 2}" y="${H - 5}" text-anchor="middle" class="tick">X starts at 0! Highlighted bars = ${opText}</text>
+            <text x="${W / 2}" y="${H - 5}" text-anchor="middle" class="tick">Highlighted bars = ${opText}</text>
           </svg>
         </div>
 
@@ -141,7 +142,7 @@ export function mountDiscreteLab(container) {
           </div>
           <div class="ctrl-group">
             <label>Value k <span>${k}</span></label>
-            <input type="range" min="0" max="${dist === 'poisson' ? 15 : n}" step="1" value="${k}" id="d-k"/>
+            <input type="range" min="0" max="${bars.length - 1}" step="1" value="${k}" id="d-k"/>
           </div>
         </div>
 
@@ -163,10 +164,11 @@ export function mountDiscreteLab(container) {
         </div>
 
         <div class="ar-box">
-          <strong>تذكّر دايماً:</strong> في التلات توزيعات دول X لازم يبدأ من <strong>الصفر (0)</strong>! ولو المسألة سألت على النوع التاني (n &minus; X)، اعكس علامة المتباينة لما تضرب في (&minus;1).
+          <strong>تذكّر دايماً:</strong> اتأكد من القيم الممكنة. أحيانًا في السحب بدون إرجاع بيكون الصفر مستحيل. ولو المسألة سألت على النوع التاني (n &minus; X)، اعكس علامة المتباينة لما تضرب في (&minus;1).
         </div>
       </div>
-    `;
+    `, sliding, opText + ' ≈ ' + (totalProb >= 0.001 ? totalProb.toFixed(4) : totalProb.toExponential(3)));
+    if (sliding) return;
 
     container.querySelectorAll('[data-dist]').forEach(b => b.addEventListener('click', () => { dist = b.dataset.dist; activePreset = ''; render(); }));
     container.querySelectorAll('[data-pr]').forEach(b => {
@@ -180,7 +182,7 @@ export function mountDiscreteLab(container) {
       });
     });
 
-    const bind = (id, fn) => { const el = container.querySelector(id); if (el) el.addEventListener('input', e => { activePreset = ''; fn(e.target.value); render(); }); };
+    const bind = (id, fn) => { const el = container.querySelector(id); if (el) el.addEventListener('input', e => { activePreset = ''; fn(e.target.value); render(true); }); };
     bind('#h-N', v => { N = Number(v); });
     bind('#h-Np', v => { Np = Number(v); });
     bind('#h-n', v => { n = Number(v); });

@@ -1,6 +1,8 @@
 import { MODULES, DECISION_MAP, PDF_ERRATA } from './data/curriculum.js';
 import { EXAMPLES } from './data/examples.js';
-import { EXAM_QUESTIONS, generateFreshProblem } from './data/quiz.js';
+import { generateFreshProblem } from './data/quiz.js';
+import { TOPICS, LESSONS } from './data/lessons.js';
+import { BANK, TOPIC_NAMES, lessonFor, lessonsOf, questionsOf, startSession, validSession, sessionItems, secondsLeft, result, recordAnswer, finish, checkNumber, normalizeNumber } from './study.js';
 import { buildCourseZTable, zTableInverseClosest } from './math.js';
 import { mountGroupedLab } from './labs/lab-grouped.js';
 import { mountVennLab, mountBayesLab } from './labs/lab-venn.js';
@@ -10,855 +12,550 @@ import { mountNormalLab } from './labs/lab-normal.js';
 
 const STORAGE_KEY = 'statready_state_v1';
 const Z_TABLE = buildCourseZTable();
-
-const state = loadState();
-
-function loadState() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    return {
-      tab: raw.tab || 'learn',
-      activeModule: raw.activeModule || null,
-      activeLab: raw.activeLab || 'normal',
-      exFilter: raw.exFilter || 'all',
-      exMode: raw.exMode || 'step', // 'step' | 'solved' | 'quiz'
-      completedModules: Array.isArray(raw.completedModules) ? raw.completedModules : [],
-      mistakes: Array.isArray(raw.mistakes) ? raw.mistakes : [],
-      theme: raw.theme || 'light',
-      showAr: raw.showAr !== undefined ? raw.showAr : true,
-    };
-  } catch {
-    return { tab: 'learn', activeModule: null, activeLab: 'normal', exFilter: 'all', exMode: 'step', completedModules: [], mistakes: [], theme: 'light', showAr: true };
-  }
-}
-
-function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* ignore */ }
-}
-
-function toast(msg) {
-  const el = document.getElementById('toast');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.remove('hidden');
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.add('hidden'), 2400);
-}
-
-// Runtime session states (not persisted)
-const exRevealStep = {}; // exId -> number of revealed steps
-let quizSession = null;  // { mode, items, idx, answers, submitted, startTs, timerId }
-let freshProb = generateFreshProblem('any');
-let freshTopic = 'any';
-let freshHintStage = 0; // 0=none, 1=hint1, 2=hint2, 3=solution
+const main = document.querySelector('#main-content');
+const state = readState();
+const labList = {
+  grouped:['Histogram & ogives',mountGroupedLab], venn:['Venn diagrams',mountVennLab],
+  bayes:['Bayes tree',mountBayesLab], pmfpdf:['Probability mass & density',mountPmfPdfLab],
+  discrete:['Three count models',mountDiscreteLab], normal:['Normal curve & Z-table',mountNormalLab]
+};
+const titles = {learn:'Learn',labs:'Labs',examples:'Examples',practice:'Practice',guide:'Guide'};
+const text = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const arabic = value => `<p class="ar-box" lang="ar" dir="rtl">${value}</p>`;
+const action = (id,label,style='soft') => `<button type="button" class="btn btn-${style}" data-action="${id}">${label}</button>`;
+const options = (pairs,selected) => pairs.map(([key,label])=>`<option value="${key}" ${selected===key?'selected':''}>${text(label)}</option>`).join('');
+const picker = (id,label,pairs,selected) => `<select class="picker" id="${id}" aria-label="${label}">${options(pairs,selected)}</select>`;
+const progress = (n,total) => `<progress value="${n}" max="${total}" aria-label="Progress"></progress>`;
+const groupTitle = id => TOPICS.find(t=>t.id===id).title;
+const questionById = id => BANK.find(q=>q.id===id);
+let hint = false, exampleShown = null, guideTab = 'formula', guideZQuery = '', lookupMode = 'z';
 let decisionActive = DECISION_MAP[0].id;
-let guideZQuery = '';
+let fresh = null, reveal = 0, freshTopic = 'any', draft = [], marks = [];
+let examMenu = 'start';
+let storageWarning = false;
 
-function applyChromePrefs() {
-  document.documentElement.setAttribute('data-theme', state.theme);
-  document.body.classList.toggle('hide-ar', !state.showAr);
-  const arBtn = document.getElementById('btn-ar');
-  if (arBtn) {
-    arBtn.textContent = state.showAr ? 'EN + عربي' : 'EN Only';
-    arBtn.className = state.showAr ? 'pill pill-primary' : 'pill pill-muted';
-  }
-  const themeBtn = document.getElementById('btn-theme');
-  if (themeBtn) themeBtn.textContent = state.theme === 'dark' ? '☀' : '🌙';
-}
-
-function setTab(tab) {
-  state.tab = tab;
-  if (tab !== 'learn') state.activeModule = null;
-  saveState();
-  document.querySelectorAll('[data-tab]').forEach(el => {
-    el.classList.toggle('active', el.dataset.tab === tab);
-  });
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  render();
-}
-
-function render() {
-  applyChromePrefs();
-  const main = document.getElementById('main-content');
-  if (!main) return;
-  if (state.tab === 'learn') renderLearn(main);
-  else if (state.tab === 'labs') renderLabs(main);
-  else if (state.tab === 'examples') renderExamples(main);
-  else if (state.tab === 'practice') renderPractice(main);
-  else if (state.tab === 'guide') renderGuide(main);
-}
-
-// ==================== TAB 1: LEARN ====================
-function renderLearn(main) {
-  if (state.activeModule) {
-    renderModuleDetail(main, state.activeModule);
-    return;
-  }
-  const doneCount = state.completedModules.length;
-  const pct = Math.round((doneCount / MODULES.length) * 100);
-
-  main.innerHTML = `
-    <section class="hero-card">
-      <div class="hero-top">
-        <div>
-          <div class="hero-eyebrow">Exam-Ready Guided Roadmap &middot; Ch. 1&ndash;3</div>
-          <h1>See Statistics Visually, Step by Step</h1>
-          <p class="hero-sub">Every concept, formula, Casio calculator shortcut, interactive curve &amp; table, worked example, and revision exam question — verified and typo-checked from your entire course material.</p>
-          <div class="ar-box" style="margin-top:12px;">
-            <strong>خطة ليلة الامتحان:</strong> امشي على الـ 6 وحدات دول بالترتيب، جرّب المعامل التفاعلية بعينك، راجع الـ 14 سؤال بتوع مذكرة الامتحانات (بالأخطاء المتصلحة)، واختبر نفسك في الـ Mock Exam!
-          </div>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
-          <button class="btn btn-primary" id="hero-start" type="button">▶ ${doneCount === 0 ? 'Start Module 1' : doneCount < MODULES.length ? `Continue Module ${doneCount + 1}` : 'Review Module 1'}</button>
-          <button class="btn btn-soft" id="hero-exam" type="button">⚡ Jump to Exam Simulator</button>
-        </div>
-      </div>
-      <div class="progress-strip">
-        <div class="prog-bar-wrap">
-          <div class="prog-meta"><span>Course Roadmap Progress</span><span>${doneCount} / ${MODULES.length} modules (${pct}%)</span></div>
-          <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
-        </div>
-        <span class="badge badge-teal">6 Interactive Labs</span>
-        <span class="badge badge-green">All 14 Revision Qs</span>
-        <span class="badge badge-amber">12 PDF Errata Fixed</span>
-      </div>
-    </section>
-
-    <div class="grid-2">
-      ${MODULES.map(m => {
-        const isDone = state.completedModules.includes(m.id);
-        return `
-          <button class="module-card ${isDone ? 'done' : ''}" data-open-mod="${m.id}" type="button">
-            <div class="flex-between">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <span class="mod-num">${isDone ? '✓' : m.num}</span>
-                <span class="badge badge-blue">${m.chapter}</span>
-              </div>
-              ${m.labId ? '<span class="badge badge-teal">Interactive Lab</span>' : '<span class="badge badge-amber">Casio 1-VAR</span>'}
-            </div>
-            <div class="mod-title">${m.title}</div>
-            <div class="ar-inline" style="font-size:13px;margin:0;">${m.arTitle}</div>
-            <div class="mod-desc">${m.summary}</div>
-            <div class="mod-foot">
-              <span>${isDone ? 'Completed — review anytime' : 'Open step-by-step lesson'}</span>
-              <span>&rarr;</span>
-            </div>
-          </button>
-        `;
-      }).join('')}
-    </div>
-  `;
-
-  main.querySelector('#hero-start').addEventListener('click', () => {
-    const next = MODULES.find(m => !state.completedModules.includes(m.id)) || MODULES[0];
-    state.activeModule = next.id;
-    saveState();
-    render();
-  });
-  main.querySelector('#hero-exam').addEventListener('click', () => setTab('practice'));
-  main.querySelectorAll('[data-open-mod]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.activeModule = btn.dataset.openMod;
-      saveState();
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      render();
-    });
-  });
-}
-
-function renderModuleDetail(main, modId) {
-  const idx = MODULES.findIndex(m => m.id === modId);
-  const mod = MODULES[idx] || MODULES[0];
-  const isDone = state.completedModules.includes(mod.id);
-  const nextMod = MODULES[idx + 1];
-
-  main.innerHTML = `
-    <div class="flex-between mb-8">
-      <button class="btn btn-soft btn-sm" id="btn-back-mod" type="button">&larr; All 6 Modules</button>
-      <span class="badge badge-blue">${mod.chapter} &middot; Module ${mod.num} of ${MODULES.length}</span>
-    </div>
-
-    <div class="card">
-      <h1 style="font-size:24px;">${mod.title}</h1>
-      <div class="ar-inline" style="display:block;margin-top:4px;font-size:14.5px;">${mod.arTitle}</div>
-      <p class="muted mt-8">${mod.summary}</p>
-    </div>
-
-    ${mod.sections.map(s => `
-      <div class="card">
-        <h2>${s.heading}</h2>
-        ${s.ar ? `<div class="ar-box">${s.ar}</div>` : ''}
-        <div class="mt-8">${s.html}</div>
-      </div>
-    `).join('')}
-
-    ${mod.labId ? '<div id="mod-lab-mount"></div>' : ''}
-    ${mod.labId === 'venn' ? '<div id="mod-bayes-mount"></div>' : ''}
-
-    <div class="card flex-between">
-      <button class="btn ${isDone ? 'btn-soft' : 'btn-green'}" id="btn-toggle-done" type="button">
-        ${isDone ? '✓ Marked Complete (Undo)' : '✓ Mark Module Complete'}
-      </button>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-soft" id="btn-mod-examples" type="button">See Worked Examples</button>
-        ${nextMod
-          ? `<button class="btn btn-primary" id="btn-next-mod" type="button">Next: Module ${nextMod.num} &rarr;</button>`
-          : `<button class="btn btn-primary" id="btn-go-exam" type="button">Take Full Mock Exam &rarr;</button>`}
-      </div>
-    </div>
-  `;
-
-  // Mount interactive lab(s) for this module
-  const mount = main.querySelector('#mod-lab-mount');
-  if (mount) {
-    if (mod.labId === 'grouped') mountGroupedLab(mount);
-    else if (mod.labId === 'venn') {
-      mountVennLab(mount);
-      mountBayesLab(main.querySelector('#mod-bayes-mount'));
-    }
-    else if (mod.labId === 'pmfpdf') mountPmfPdfLab(mount);
-    else if (mod.labId === 'discrete') mountDiscreteLab(mount);
-    else if (mod.labId === 'normal') mountNormalLab(mount);
-  }
-
-  main.querySelector('#btn-back-mod').addEventListener('click', () => { state.activeModule = null; saveState(); render(); });
-  main.querySelector('#btn-toggle-done').addEventListener('click', () => {
-    if (isDone) state.completedModules = state.completedModules.filter(id => id !== mod.id);
-    else { state.completedModules.push(mod.id); toast(`Module ${mod.num} completed!`); }
-    saveState();
-    render();
-  });
-  main.querySelector('#btn-mod-examples').addEventListener('click', () => {
-    const map = { m1: 'ch1', m2: 'ch1', m3: 'ch2', m4: 'ch3p1', m5: 'ch3p2', m6: 'ch3p3' };
-    state.exFilter = map[mod.id] || 'all';
-    setTab('examples');
-  });
-  const nextBtn = main.querySelector('#btn-next-mod');
-  if (nextBtn) nextBtn.addEventListener('click', () => {
-    if (!state.completedModules.includes(mod.id)) state.completedModules.push(mod.id);
-    state.activeModule = nextMod.id;
-    saveState();
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    render();
-  });
-  const goExam = main.querySelector('#btn-go-exam');
-  if (goExam) goExam.addEventListener('click', () => {
-    if (!state.completedModules.includes(mod.id)) state.completedModules.push(mod.id);
-    saveState();
-    setTab('practice');
-  });
-}
-
-// ==================== TAB 2: INTERACTIVE LABS ====================
-function renderLabs(main) {
-  const labDefs = [
-    { id: 'normal', label: '🔔 Normal Curve & Z-Table' },
-    { id: 'discrete', label: '🎲 Hyper / Binom / Poisson' },
-    { id: 'grouped', label: '📊 Histogram, Mode & Ogive' },
-    { id: 'venn', label: '⭕ Venn Diagram & Phrases' },
-    { id: 'bayes', label: '🌳 Bayes Tree (3 Plants)' },
-    { id: 'pmfpdf', label: '📐 PMF vs PDF & Clamping' },
-  ];
-
-  main.innerHTML = `
-    <div class="card">
-      <div class="card-header" style="margin-bottom:8px;">
-        <div>
-          <span class="badge badge-teal">Visual Intuition Sandbox</span>
-          <h1 style="font-size:22px;margin-top:4px;">Interactive Visual Labs (Ch. 1&ndash;3)</h1>
-        </div>
-      </div>
-      <p class="muted">Touch sliders, load exact exam presets, and watch formulas, shaded areas, and the Z-table respond live.</p>
-      <div class="chip-row mt-12" style="margin-bottom:0;">
-        ${labDefs.map(l => `<button class="chip ${state.activeLab === l.id ? 'active' : ''}" data-pick-lab="${l.id}" type="button">${l.label}</button>`).join('')}
-      </div>
-    </div>
-    <div id="standalone-lab"></div>
-  `;
-
-  const target = main.querySelector('#standalone-lab');
-  if (state.activeLab === 'normal') mountNormalLab(target);
-  else if (state.activeLab === 'discrete') mountDiscreteLab(target);
-  else if (state.activeLab === 'grouped') mountGroupedLab(target);
-  else if (state.activeLab === 'venn') mountVennLab(target);
-  else if (state.activeLab === 'bayes') mountBayesLab(target);
-  else if (state.activeLab === 'pmfpdf') mountPmfPdfLab(target);
-
-  main.querySelectorAll('[data-pick-lab]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.activeLab = btn.dataset.pickLab;
-      saveState();
-      render();
-    });
-  });
-}
-
-// ==================== TAB 3: WORKED EXAMPLES ====================
-function renderExamples(main) {
-  const filters = [
-    { id: 'all', label: `All (${EXAMPLES.length})` },
-    { id: 'rev', label: '🔥 Exam Revision PDF (Q1–Q14)' },
-    { id: 'ch1', label: 'Ch. 1 Data' },
-    { id: 'ch2', label: 'Ch. 2 Sets & Prob' },
-    { id: 'ch3p1', label: 'Ch. 3 PMF/PDF' },
-    { id: 'ch3p2', label: 'Ch. 3 H/B/P' },
-    { id: 'ch3p3', label: 'Ch. 3 Normal' },
-    { id: 'errata', label: '⚠️ PDF Errata Fixes' },
-  ];
-
-  const list = EXAMPLES.filter(ex => {
-    if (state.exFilter === 'all') return true;
-    if (state.exFilter === 'errata') return Boolean(ex.erratum);
-    if (state.exFilter === 'rev') return ex.cat === 'rev';
-    return ex.cat === state.exFilter || ex.chapterTag === state.exFilter;
-  });
-
-  main.innerHTML = `
-    <div class="card">
-      <div class="flex-between">
-        <div>
-          <span class="badge badge-green">100% Verified Against All 8 PDFs</span>
-          <h1 style="font-size:22px;margin-top:4px;">Step-by-Step Worked Examples &amp; Exam Revision</h1>
-        </div>
-        <div class="chip-row" style="margin:0;">
-          <button class="chip ${state.exMode === 'step' ? 'active' : ''}" data-exm="step" type="button">👣 Step-by-Step</button>
-          <button class="chip ${state.exMode === 'solved' ? 'active' : ''}" data-exm="solved" type="button">⚡ Speed-Read (All Solved)</button>
-          <button class="chip ${state.exMode === 'quiz' ? 'active' : ''}" data-exm="quiz" type="button">🙈 Quiz Me (Hidden)</button>
-        </div>
-      </div>
-      <div class="chip-row mt-12" style="margin-bottom:0;">
-        ${filters.map(f => `<button class="chip ${f.id === 'errata' ? 'chip-amber' : ''} ${state.exFilter === f.id ? 'active' : ''}" data-exf="${f.id}" type="button">${f.label}</button>`).join('')}
-      </div>
-    </div>
-
-    ${list.map(ex => {
-      const shown = state.exMode === 'solved'
-        ? ex.steps.length
-        : (exRevealStep[ex.id] !== undefined ? exRevealStep[ex.id] : (state.exMode === 'step' ? 1 : 0));
-      const allOpen = shown >= ex.steps.length;
-
-      return `
-        <article class="ex-card">
-          <div class="flex-between">
-            <div>
-              <span class="badge ${ex.cat === 'rev' ? 'badge-red' : 'badge-blue'}">${ex.source}</span>
-              ${ex.erratum ? '<span class="badge badge-amber" style="margin-left:5px;">⚠️ Notes Fix Inside</span>' : ''}
-              <h3 style="margin-top:6px;">${ex.title}</h3>
-            </div>
-          </div>
-
-          <div class="ex-prompt">${ex.prompt}</div>
-          ${ex.ar ? `<div class="ar-box">${ex.ar}</div>` : ''}
-          ${ex.erratum ? `<div class="callout erratum"><strong>⚠️ Handwritten Notes Correction:</strong> ${ex.erratum}</div>` : ''}
-
-          <div class="step-list">
-            ${ex.steps.map((st, idx) => `
-              <div class="step-item ${idx >= shown ? 'hidden-step' : ''}">
-                <div class="step-tag">${st.tag}</div>
-                <div class="step-body">${st.html}</div>
-              </div>
-            `).join('')}
-          </div>
-
-          ${allOpen ? `<div class="callout ok mt-12"><strong>✓ Final Answer:</strong> <span class="mono">${ex.answer}</span></div>` : ''}
-
-          ${state.exMode !== 'solved' ? `
-            <div class="ex-actions">
-              ${!allOpen
-                ? `<button class="btn btn-primary btn-sm" data-next-step="${ex.id}" type="button">Reveal Next Step (${shown}/${ex.steps.length}) &rarr;</button>
-                   <button class="btn btn-soft btn-sm" data-all-step="${ex.id}" type="button">Show Full Solution</button>`
-                : `<button class="btn btn-soft btn-sm" data-reset-step="${ex.id}" type="button">↺ Hide Steps &amp; Retry</button>`}
-            </div>
-          ` : ''}
-        </article>
-      `;
-    }).join('')}
-  `;
-
-  main.querySelectorAll('[data-exf]').forEach(b => b.addEventListener('click', () => { state.exFilter = b.dataset.exf; saveState(); render(); }));
-  main.querySelectorAll('[data-exm]').forEach(b => b.addEventListener('click', () => { state.exMode = b.dataset.exm; saveState(); render(); }));
-  main.querySelectorAll('[data-next-step]').forEach(b => {
-    b.addEventListener('click', () => {
-      const id = b.dataset.nextStep;
-      const cur = exRevealStep[id] !== undefined ? exRevealStep[id] : (state.exMode === 'step' ? 1 : 0);
-      exRevealStep[id] = cur + 1;
-      render();
-    });
-  });
-  main.querySelectorAll('[data-all-step]').forEach(b => {
-    b.addEventListener('click', () => { exRevealStep[b.dataset.allStep] = 99; render(); });
-  });
-  main.querySelectorAll('[data-reset-step]').forEach(b => {
-    b.addEventListener('click', () => { exRevealStep[b.dataset.resetStep] = 0; render(); });
-  });
-}
-
-// ==================== TAB 4: PRACTICE & MOCK EXAM ====================
-function startQuiz(mode, filterFn) {
-  let pool = EXAM_QUESTIONS.filter(filterFn);
-  if (pool.length === 0) {
-    toast('No questions in that queue yet!');
-    return;
-  }
-  pool = [...pool].sort(() => Math.random() - 0.5);
-  if (mode === 'mock') pool = pool.slice(0, 15);
-  if (quizSession && quizSession.timerId) clearInterval(quizSession.timerId);
-  quizSession = {
-    mode,
-    items: pool,
-    idx: 0,
-    answers: {},
-    showHint: {},
-    finished: false,
-    secondsLeft: mode === 'mock' ? 30 * 60 : null,
-    timerId: null,
+function readState() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch {}
+  const ids = (list,pool) => pool.filter(q=>Array.isArray(list) && list.includes(q.id)).map(q=>q.id);
+  const completedModules = ids(saved.completedModules,TOPICS);
+  return {
+    theme:saved.theme==='dark'?'dark':'light', showAr:saved.showAr!==false,
+    version:2, checking:saved.checking,
+    tab:saved.version===2 && ['learn','labs','examples','practice','guide'].includes(saved.tab)?saved.tab:'learn',
+    activeLab:saved.activeLab, activeModule:saved.version===2?saved.activeModule:null, step:saved.step||{},
+    done:ids(saved.done,LESSONS), completedModules, mistakes:ids(saved.mistakes,BANK),
+    lessonAnswers:saved.lessonAnswers||{}, last:saved.last, session:validSession(saved.session)?saved.session:null,
+    exFilter:saved.exFilter||'all', exMode:saved.exMode||'step', example:saved.example,
+    lastMock:saved.lastMock
   };
-  if (mode === 'mock') {
-    quizSession.timerId = setInterval(() => {
-      if (!quizSession || quizSession.finished) { clearInterval(quizSession?.timerId); return; }
-      quizSession.secondsLeft = Math.max(0, quizSession.secondsLeft - 1);
-      const tEl = document.getElementById('exam-timer');
-      if (tEl) tEl.textContent = formatTime(quizSession.secondsLeft);
-      if (quizSession.secondsLeft === 0) {
-        quizSession.finished = true;
-        clearInterval(quizSession.timerId);
-        render();
-      }
-    }, 1000);
-  }
-  render();
 }
 
-function formatTime(sec) {
-  const m = Math.floor(sec / 60), s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-function renderPractice(main) {
-  if (quizSession) {
-    renderActiveQuiz(main);
-    return;
-  }
-  const trapCount = EXAM_QUESTIONS.filter(q => q.trap).length;
-  const misCount = state.mistakes.length;
-
-  main.innerHTML = `
-    <div class="card">
-      <span class="badge badge-blue">Active Recall &amp; Timed Exam Prep</span>
-      <h1 style="font-size:22px;margin-top:4px;">Exam Simulator &amp; Infinite Practice Generator</h1>
-      <p class="muted mt-8">Test yourself with timed mixed exams, target exam traps, retry your mistakes, or generate unlimited fresh numbers.</p>
-
-      <div class="grid-2 mt-16">
-        <div class="callout" style="margin:0;">
-          <strong>⏱ Timed Mock Exam (15 Mixed Questions · 30 min)</strong>
-          <p class="muted mt-8" style="font-size:13px;">Balanced mix across Ch. 1, Ch. 2, Ch. 3 PMF/PDF, Hypergeometric/Binomial/Poisson, and Normal Z-table.</p>
-          <button class="btn btn-primary mt-12" id="q-start-mock" type="button">Start Timed Mock Exam</button>
-        </div>
-        <div class="callout trap" style="margin:0;">
-          <strong>⚠️ Exam Traps &amp; Errata Drill (${trapCount} Questions)</strong>
-          <p class="muted mt-8" style="font-size:13px;">Drills every tricky question: LB vs LL, Casio sx vs σx, N&gt;30, e^(−λ), domain clamping, and PDF fixes.</p>
-          <button class="btn btn-soft mt-12" id="q-start-traps" type="button">Drill Exam Traps</button>
-        </div>
-      </div>
-
-      <div class="chip-row mt-16" style="margin-bottom:0;">
-        <button class="chip" data-qch="all" type="button">All ${EXAM_QUESTIONS.length} Questions</button>
-        <button class="chip" data-qch="ch1" type="button">Ch. 1 Only (6)</button>
-        <button class="chip" data-qch="ch2" type="button">Ch. 2 Only (6)</button>
-        <button class="chip" data-qch="ch3p1" type="button">Ch. 3 PMF/PDF (4)</button>
-        <button class="chip" data-qch="ch3p2" type="button">Ch. 3 H/B/P (4)</button>
-        <button class="chip" data-qch="ch3p3" type="button">Ch. 3 Normal (4)</button>
-        <button class="chip chip-amber ${misCount > 0 ? 'active' : ''}" id="q-start-mistakes" type="button">🔁 My Mistakes (${misCount})</button>
-      </div>
-    </div>
-
-    <!-- Infinite Number-Randomized Practice Generator -->
-    <div class="card">
-      <div class="flex-between">
-        <div>
-          <span class="badge badge-teal">♾️ Infinite Randomized Exam Drill</span>
-          <h2 style="margin-top:4px;">Fresh-Numbers Problem Generator</h2>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <select id="fresh-topic" style="padding:7px 10px;border-radius:9px;border:1px solid var(--border-strong);background:var(--bg-card);font-size:13px;">
-            <option value="any" ${freshTopic === 'any' ? 'selected' : ''}>Mix All 10 Problem Types</option>
-            <option value="raw_stats" ${freshTopic === 'raw_stats' ? 'selected' : ''}>Ch. 1 · Raw Range/Median/Mean</option>
-            <option value="counting" ${freshTopic === 'counting' ? 'selected' : ''}>Ch. 2 · nPr / nCr Counting</option>
-            <option value="bayes" ${freshTopic === 'bayes' ? 'selected' : ''}>Ch. 2 · 3-Plant Bayes Tree</option>
-            <option value="pmf_k" ${freshTopic === 'pmf_k' ? 'selected' : ''}>Ch. 3 · Discrete PMF Find k</option>
-            <option value="pdf_clamp" ${freshTopic === 'pdf_clamp' ? 'selected' : ''}>Ch. 3 · Continuous PDF Clamping</option>
-            <option value="hyper" ${freshTopic === 'hyper' ? 'selected' : ''}>Ch. 3 · Hypergeometric Lot</option>
-            <option value="binom" ${freshTopic === 'binom' ? 'selected' : ''}>Ch. 3 · Binomial Trials</option>
-            <option value="poisson" ${freshTopic === 'poisson' ? 'selected' : ''}>Ch. 3 · Poisson + Time Scale</option>
-            <option value="normal_fwd" ${freshTopic === 'normal_fwd' ? 'selected' : ''}>Ch. 3 · Normal Forward (X → Z)</option>
-            <option value="normal_inv" ${freshTopic === 'normal_inv' ? 'selected' : ''}>Ch. 3 · Normal Inverse (Area → z₀)</option>
-          </select>
-          <button class="btn btn-teal btn-sm" id="btn-new-fresh" type="button">🎲 New Numbers</button>
-        </div>
-      </div>
-
-      <div class="mt-12">
-        <span class="badge badge-blue">${freshProb.tag}</span>
-        <div class="ex-prompt mt-8">${freshProb.prompt}</div>
-
-        ${freshHintStage >= 1 ? `<div class="callout mt-8"><strong>💡 Hint 1 (Spot the Pattern):</strong> ${freshProb.hint1}</div>` : ''}
-        ${freshHintStage >= 2 ? `<div class="callout trap mt-8"><strong>🧮 Hint 2 (Setup):</strong> ${freshProb.hint2}</div>` : ''}
-        ${freshHintStage >= 3 ? `<div class="callout ok mt-8"><strong>✓ Full Answer:</strong> ${freshProb.solution}</div><div class="ar-box">${freshProb.ar}</div>` : ''}
-
-        <div class="ex-actions">
-          ${freshHintStage < 1 ? `<button class="btn btn-soft btn-sm" id="fh-1" type="button">💡 Hint 1: Which Rule?</button>` : ''}
-          ${freshHintStage < 2 ? `<button class="btn btn-soft btn-sm" id="fh-2" type="button">🧮 Hint 2: Show Setup</button>` : ''}
-          ${freshHintStage < 3 ? `<button class="btn btn-primary btn-sm" id="fh-3" type="button">✓ Reveal Answer</button>` : `<button class="btn btn-primary btn-sm" id="fh-next" type="button">🎲 Next Fresh Problem &rarr;</button>`}
-        </div>
-      </div>
-    </div>
-  `;
-
-  main.querySelector('#q-start-mock').addEventListener('click', () => startQuiz('mock', () => true));
-  main.querySelector('#q-start-traps').addEventListener('click', () => startQuiz('drill', q => q.trap));
-  main.querySelector('#q-start-mistakes').addEventListener('click', () => startQuiz('mistakes', q => state.mistakes.includes(q.id)));
-  main.querySelectorAll('[data-qch]').forEach(b => {
-    b.addEventListener('click', () => {
-      const ch = b.dataset.qch;
-      startQuiz('drill', q => ch === 'all' || q.ch === ch);
-    });
-  });
-
-  main.querySelector('#fresh-topic').addEventListener('change', e => {
-    freshTopic = e.target.value;
-    freshProb = generateFreshProblem(freshTopic);
-    freshHintStage = 0;
-    render();
-  });
-  const nextFresh = () => { freshProb = generateFreshProblem(freshTopic); freshHintStage = 0; render(); };
-  main.querySelector('#btn-new-fresh').addEventListener('click', nextFresh);
-  const fh1 = main.querySelector('#fh-1'); if (fh1) fh1.addEventListener('click', () => { freshHintStage = 1; render(); });
-  const fh2 = main.querySelector('#fh-2'); if (fh2) fh2.addEventListener('click', () => { freshHintStage = 2; render(); });
-  const fh3 = main.querySelector('#fh-3'); if (fh3) fh3.addEventListener('click', () => { freshHintStage = 3; render(); });
-  const fhn = main.querySelector('#fh-next'); if (fhn) fhn.addEventListener('click', nextFresh);
-}
-
-function renderActiveQuiz(main) {
-  const s = quizSession;
-  if (s.finished) {
-    let score = 0;
-    const byCh = {};
-    s.items.forEach(q => {
-      const ok = s.answers[q.id] === q.correct;
-      if (ok) {
-        score++;
-        state.mistakes = state.mistakes.filter(id => id !== q.id);
-      } else {
-        if (!state.mistakes.includes(q.id)) state.mistakes.push(q.id);
-      }
-      if (!byCh[q.ch]) byCh[q.ch] = { ok: 0, total: 0 };
-      byCh[q.ch].total++;
-      if (ok) byCh[q.ch].ok++;
-    });
-    saveState();
-    const pct = Math.round((score / s.items.length) * 100);
-
-    main.innerHTML = `
-      <div class="hero-card">
-        <div class="hero-eyebrow">Exam Results Summary</div>
-        <h1>You Scored ${score} / ${s.items.length} (${pct}%)</h1>
-        <p class="hero-sub">${pct >= 80 ? 'Awesome — you are exam-ready! Review any missed traps below.' : 'Great practice run! Any missed question is now saved in My Mistakes for 1-tap retry.'}</p>
-        <div class="kpi-strip mt-12">
-          ${Object.entries(byCh).map(([ch, v]) => `
-            <div class="kpi ${v.ok === v.total ? 'green' : 'amber'}">
-              <div class="kpi-lbl">${ch.toUpperCase()}</div>
-              <div class="kpi-val">${v.ok}/${v.total}</div>
-            </div>
-          `).join('')}
-        </div>
-        <div class="ex-actions mt-16">
-          <button class="btn btn-primary" id="qz-exit" type="button">Back to Practice Hub</button>
-          ${score < s.items.length ? `<button class="btn btn-soft" id="qz-retry-wrong" type="button">🔁 Retry Missed Questions</button>` : ''}
-        </div>
-      </div>
-
-      ${s.items.map((q, i) => {
-        const picked = s.answers[q.id];
-        const ok = picked === q.correct;
-        return `
-          <div class="ex-card">
-            <div class="flex-between">
-              <span class="badge ${ok ? 'badge-green' : 'badge-red'}">${ok ? '✓ Correct' : '✗ Missed'} &middot; Q${i + 1} (${q.ch.toUpperCase()})</span>
-            </div>
-            <p style="font-weight:600;margin-top:8px;">${q.q}</p>
-            <p class="mt-8" style="font-size:13.5px;">
-              Your answer: <strong>${picked !== undefined ? q.options[picked] : 'Unanswered'}</strong> &nbsp;|&nbsp;
-              Correct: <span class="hl-ans">${q.options[q.correct]}</span>
-            </p>
-            <div class="callout ok mt-8">${q.explain}</div>
-            <div class="ar-box">${q.ar}</div>
-          </div>
-        `;
-      }).join('')}
-    `;
-
-    main.querySelector('#qz-exit').addEventListener('click', () => { quizSession = null; render(); });
-    const retryBtn = main.querySelector('#qz-retry-wrong');
-    if (retryBtn) retryBtn.addEventListener('click', () => startQuiz('mistakes', q => state.mistakes.includes(q.id)));
-    return;
-  }
-
-  const q = s.items[s.idx];
-  const picked = s.answers[q.id];
-  const answered = picked !== undefined;
-  const isMock = s.mode === 'mock';
-  const showFeedback = answered && !isMock;
-
-  main.innerHTML = `
-    <div class="flex-between mb-8">
-      <button class="btn btn-soft btn-sm" id="qz-quit" type="button">&larr; Exit</button>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <span class="badge badge-blue">Question ${s.idx + 1} / ${s.items.length}</span>
-        ${isMock ? `<span class="badge badge-red" id="exam-timer">⏱ ${formatTime(s.secondsLeft)}</span>` : ''}
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="flex-between">
-        <span class="badge badge-teal">${q.ch.toUpperCase()}</span>
-        ${q.trap ? '<span class="badge badge-amber">⚠️ Classic Exam Trap</span>' : ''}
-      </div>
-      <h2 style="margin-top:10px;font-size:18px;line-height:1.45;">${q.q}</h2>
-
-      <div class="option-list">
-        ${q.options.map((opt, idx) => {
-          let cls = 'opt-btn';
-          if (showFeedback) {
-            if (idx === q.correct) cls += ' correct';
-            else if (idx === picked) cls += ' wrong';
-          } else if (picked === idx) {
-            cls += ' selected';
-          }
-          return `
-            <button class="${cls}" data-pick="${idx}" ${showFeedback ? 'disabled' : ''} type="button">
-              <span class="opt-key">${String.fromCharCode(65 + idx)}</span>
-              <span>${opt}</span>
-            </button>
-          `;
-        }).join('')}
-      </div>
-
-      ${!showFeedback && !isMock && s.showHint[q.id] ? `<div class="callout mt-12"><strong>💡 Hint:</strong> ${q.hint}</div>` : ''}
-
-      ${showFeedback ? `
-        <div class="callout ${picked === q.correct ? 'ok' : 'erratum'} mt-12">
-          <strong>${picked === q.correct ? '✓ Correct!' : '✗ Not quite — here is how:'}</strong> ${q.explain}
-        </div>
-        <div class="ar-box">${q.ar}</div>
-      ` : ''}
-
-      <div class="flex-between mt-16">
-        <div style="display:flex;gap:8px;">
-          ${s.idx > 0 ? `<button class="btn btn-soft btn-sm" id="qz-prev" type="button">&larr; Prev</button>` : ''}
-          ${!showFeedback && !isMock ? `<button class="btn btn-soft btn-sm" id="qz-hint" type="button">💡 Show Hint</button>` : ''}
-        </div>
-        <div style="display:flex;gap:8px;">
-          ${s.idx < s.items.length - 1
-            ? `<button class="btn btn-primary btn-sm" id="qz-next" type="button">Next &rarr;</button>`
-            : `<button class="btn btn-green btn-sm" id="qz-finish" type="button">Finish &amp; Grade ✓</button>`}
-        </div>
-      </div>
-    </div>
-  `;
-
-  main.querySelector('#qz-quit').addEventListener('click', () => {
-    if (s.timerId) clearInterval(s.timerId);
-    quizSession = null;
-    render();
-  });
-  main.querySelectorAll('[data-pick]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      s.answers[q.id] = Number(btn.dataset.pick);
-      render();
-    });
-  });
-  const hintBtn = main.querySelector('#qz-hint');
-  if (hintBtn) hintBtn.addEventListener('click', () => { s.showHint[q.id] = true; render(); });
-  const prevBtn = main.querySelector('#qz-prev');
-  if (prevBtn) prevBtn.addEventListener('click', () => { s.idx--; render(); });
-  const nextBtn = main.querySelector('#qz-next');
-  if (nextBtn) nextBtn.addEventListener('click', () => { s.idx++; render(); });
-  const finBtn = main.querySelector('#qz-finish');
-  if (finBtn) finBtn.addEventListener('click', () => {
-    if (s.timerId) clearInterval(s.timerId);
-    s.finished = true;
-    render();
-  });
-}
-
-// ==================== TAB 5: EXAM GUIDE ====================
-function renderGuide(main) {
-  const activeDec = DECISION_MAP.find(d => d.id === decisionActive) || DECISION_MAP[0];
-
-  // Quick Z-table search parser (either Z like 1.25 OR Area like 0.8944)
-  let spotlightZ = null, zHintText = 'Type any Z (0.00–3.09) OR any left-tail area (0.5000–0.9990) to spotlight it!';
-  const qNum = parseFloat(guideZQuery);
-  if (!Number.isNaN(qNum)) {
-    if (qNum >= 0.5 && qNum <= 0.9999 && guideZQuery.includes('.') && guideZQuery.split('.')[1].length >= 3) {
-      const hit = zTableInverseClosest(qNum);
-      spotlightZ = hit.zStr;
-      zHintText = `Inverse lookup for Area ≈ ${qNum.toFixed(4)} → closest table entry ${hit.tableVal.toFixed(4)} at Z = ${hit.zStr}`;
-    } else if (qNum >= 0 && qNum <= 3.09) {
-      spotlightZ = (Math.round(qNum * 100) / 100).toFixed(2);
-      const r = Z_TABLE.find(x => x.rowLabel === spotlightZ.slice(0, 3));
-      const c = r && r.cells.find(x => x.z === spotlightZ);
-      if (c) zHintText = `Forward lookup Z = ${spotlightZ} → Φ(${spotlightZ}) = P(Z ≤ ${spotlightZ}) = ${c.str}`;
+function save() {
+  try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); }
+  catch {
+    if(!storageWarning) {
+      storageWarning = true;
+      const note = document.createElement('p');
+      note.className='callout trap';
+      note.textContent='Saving is unavailable here. Keep this page open to retain your progress.';
+      main.before(note);
     }
   }
+}
 
-  main.innerHTML = `
-    <div class="card">
-      <div class="flex-between">
-        <div>
-          <span class="badge badge-blue">Morning-Before-Exam Survival Kit</span>
-          <h1 style="font-size:22px;margin-top:4px;">Exam Decision Map, Formulas, Casio &amp; Z-Table</h1>
-        </div>
-        <button class="btn btn-soft btn-sm no-print" id="btn-print" type="button">🖨 Print / Save PDF</button>
+function preferences() {
+  document.documentElement.dataset.theme = state.theme;
+  document.body.classList.toggle('hide-ar', !state.showAr);
+  const ar = document.querySelector('#btn-ar');
+  ar.setAttribute('aria-pressed',String(state.showAr));
+  ar.textContent=state.showAr?'EN + عربي':'EN only';
+  document.querySelector('#btn-theme').textContent=state.theme==='dark'?'☼':'☾';
+}
+
+function render(top=true) {
+  save();
+  preferences();
+  document.querySelectorAll('[data-tab]').forEach(b=>{
+    b.classList.toggle('active',b.dataset.tab===state.tab);
+    if(b.dataset.tab===state.tab) b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
+  const screens = {learn:learn,labs:labs,practice:practice,guide:guide,examples:examples};
+  screens[state.tab]();
+  document.title=`${titles[state.tab]} · StatReady`;
+  if(top) window.scrollTo({top:0,behavior:'instant'});
+}
+
+function go(tab) {
+  state.tab=tab;
+  hint=false;
+  examMenu='start';
+  render();
+}
+function openLesson(l) {
+  state.checking=null;
+  state.activeModule=l.module;
+  state.step[l.module]=l.id;
+  state.last=l.id;
+  go('learn');
+}
+function currentLesson(id) {
+  const list=lessonsOf(id);
+  return list.find(l=>l.id===state.step[id]) || list.find(l=>!state.done.includes(l.id)) || list[0];
+}
+function nextLesson() {
+  const left=LESSONS.filter(l=>!state.done.includes(l.id));
+  const last=LESSONS.find(l=>l.id===state.last);
+  if(last && !state.done.includes(last.id)) return last;
+  return left.find(l=>l.module===last?.module) || left[0] || LESSONS[0];
+}
+function learn() {
+  if(TOPICS.some(t=>t.id===state.activeModule)) return lesson(currentLesson(state.activeModule));
+  const next=nextLesson();
+  const finished=state.done.length===LESSONS.length;
+  const s=state.session;
+  main.innerHTML=`
+    <section class="study-home">
+      <div class="overline">Engineering statistics · Chapters 1–3</div>
+      <h1>${finished?'Review your course':state.done.length?'Continue learning':'Start with the basics'}</h1>
+      <div class="start-box">
+        <div class="flex-between"><strong>${next.title}</strong><span class="meter">${state.done.length} / ${LESSONS.length} steps</span></div>
+        ${progress(state.done.length,LESSONS.length)}
+        <div class="main-actions">${action('resume',finished?'Review lessons →':state.done.length?'Continue →':'Start learning →','primary')}
+          ${action('practice',s?(s.finished?'See results':'Resume quiz'):state.mistakes.length?'Review mistakes':'Try 5 questions')}</div>
       </div>
+      <h2 class="section-label">Choose a topic</h2>
+      <div class="topic-list">${TOPICS.map((t,i)=>{
+        const list=lessonsOf(t.id);
+        const n=list.filter(l=>state.done.includes(l.id)).length;
+        return `<button class="topic-row" data-action="topic/${t.id}">
+          <span class="number">${n===list.length?'✓':'0'+(i+1)}</span>
+          <span><strong>${t.title}</strong><span class="ar-inline" lang="ar">${t.ar}</span></span>
+          <span class="meter">${n}/${list.length}</span><span class="chevron">›</span></button>`;
+      }).join('')}</div>
+    </section>`;
+}
+
+function choices(q,picked,feedback,order=q.options.map((_,i)=>i),compact=false) {
+  return `<div class="option-list ${compact && q.options.every(o=>o.length<=8)?'short-options':''}">${order.map((i,n)=>{
+    const status = feedback ? (i===q.correct?'correct':picked===i?'wrong':'') : picked===i?'selected':'';
+    return `<button class="opt-btn ${status}" data-action="pick/${i}" aria-pressed="${picked===i}" ${feedback?'disabled':''}>
+      <span class="opt-key">${status==='correct'?'✓':status==='wrong'?'×':String.fromCharCode(65+n)}</span>
+      <span>${text(q.options[i])}</span></button>`;
+  }).join('')}</div>`;
+}
+function explanation(q,picked) {
+  return `<div class="feedback ${picked===q.correct?'right':'miss'}" role="status">
+    <strong>${picked===q.correct?'Correct.':'Answer · '+text(q.options[q.correct])}</strong> ${text(q.explain)}
+    ${arabic(text(q.ar))}</div>`;
+}
+function lesson(l) {
+  const mod=MODULES.find(m=>m.id===l.module);
+  const list=lessonsOf(mod.id), i=list.indexOf(l);
+  const picked=state.lessonAnswers[l.id], answered=picked!==undefined;
+  const unseen=list.find(q=>!state.done.includes(q.id));
+  const onLast=i===list.length-1;
+  const checking=state.checking===l.id;
+  const lab=l.id==='m3-bayes'||l.id==='m3-total'?'bayes':mod.labId;
+  main.innerHTML=`<section class="study">
+    <div class="step-head">${action('topics','‹ Topics','link')}
+      <label class="step-picker">Step ${i+1} of ${list.length} ⌄
+        ${picker('step-choice','Jump to step',list.map((q,n)=>[q.id,`${n+1}. ${q.title}`]),l.id)}
+      </label>
     </div>
-
-    <!-- 1. Decision Tree -->
-    <div class="card">
-      <h2>1. "Which Formula Do I Use?" Decision Map</h2>
-      <p class="muted mt-8">Tap what the exam question gives you — see the exact formula and #1 trap instantly.</p>
-      <div class="grid-3 mt-12">
-        ${DECISION_MAP.map(d => `
-          <button class="decision-btn ${d.id === decisionActive ? 'active' : ''}" data-dec="${d.id}" type="button">
-            <div class="decision-title">${d.cue}</div>
-            <div class="ar-inline" style="display:block;font-size:12px;margin:2px 0;">${d.arCue}</div>
-            <div class="decision-sub">${d.chapter}</div>
-          </button>
-        `).join('')}
+    <div class="card lesson">
+      <div class="flex-between overline"><span>${groupTitle(l.module)}</span><span>${checking ? "Quick check" : mod.chapter.split(" · ")[0]}</span></div>
+      ${progress(i+1,list.length)}
+      ${!checking ? `<h1>${l.title}</h1><p>${text(l.idea)}</p>
+      <div class="illustration">${l.example.split('|').map(v=>`<span>${text(v)}</span>`).join('')}</div>
+      ${arabic(l.tip)}
+      <div class="step-actions">
+        ${i?action('prev','← Back'):action('topics','All topics')}
+        ${action('check',answered?'Review question →':'Try a question →','primary')}
+      </div>` : `<div class="check">
+        <div class="flex-between">${action('reread','‹ Read again','link')}${answered?'':action('hint',hint?'Hide hint':'Hint','link')}</div>
+        <h2>${text(l.q)}</h2>
+        ${hint && !answered?`<p class="callout">${text(l.hint)}</p>`:''}
+        ${choices(l,picked,answered,undefined,true)}
+        ${answered?explanation(l,picked):''}
       </div>
-      <div class="callout ok mt-12">
-        <strong>${activeDec.chapter} — Use This:</strong><br/>
-        <span class="mono" style="font-size:13.5px;">${activeDec.formula}</span>
-      </div>
-      <div class="callout trap" style="margin-top:8px;">
-        <strong>⚠️ #1 Exam Trap to Avoid:</strong> ${activeDec.trap}
-      </div>
+      <div class="step-actions">
+        ${answered?action('again','Try again'):'<span></span>'}
+        ${action('next',!onLast?(answered?'Next step →':'Skip for now →'):unseen?(list.some(x=>x!==l&&!state.done.includes(x.id))?'Unanswered steps':'All topics'):'Finish topic →',answered?'primary':'soft')}
+      </div>`}
     </div>
+    <div class="study-tools">${action('worked','Worked example') }${lab?action('lab/'+lab,'Open lab'):''}${action('moduleQuiz',state.session?'My quiz':'Topic quiz')}</div>
+    <details class="card reference"><summary>Formulas &amp; full notes</summary>
+      ${mod.sections.map(sec=>`<h2>${sec.heading}</h2>${arabic(sec.ar)}${sec.html}`).join('')}
+    </details></section>`;
+}
+function endTopic(mod) {
+  const list=lessonsOf(mod);
+  const next=LESSONS.find(l=>!state.done.includes(l.id));
+  const missed=list.filter(l=>state.mistakes.includes(l.id));
+  main.innerHTML=`<section class="study card"><div class="overline">${groupTitle(mod)}</div>
+    <h1>${list.length} checks completed</h1>
+    <p>${missed.length?`Review ${missed.length} missed ${missed.length===1?'question':'questions'} while the method is fresh.`:'You answered every check correctly.'}</p>
+    <div class="study-tools">${missed.length && !state.session?action('topicRetry','Review mistakes','primary'):''}
+      ${action('moduleQuiz',state.session?'My quiz':'Topic quiz')}
+      ${next?action('resume','Continue learning →','primary'):action('exam','Exam practice →','primary')}
+      ${action('topics','All topics')}</div></section>`;
+  window.scrollTo(0,0);
+}
 
-    <!-- 2. Casio Calculator Cheat Card -->
-    <div class="card">
-      <h2>2. Casio fx-991ES / fx-570ES Exam Cheat Card</h2>
-      <div class="casio-card" style="margin-top:10px;">
-        <div class="casio-title">Mean x&#772; &amp; Sample SD (sx)</div>
-        <div class="casio-seq"><span class="ckey">MODE</span><span class="casio-arrow">&rarr;</span><span class="ckey">3: STAT</span><span class="casio-arrow">&rarr;</span><span class="ckey">1: 1-VAR</span><span class="casio-arrow">&rarr;</span><span class="ckey">Enter values</span><span class="casio-arrow">&rarr;</span><span class="ckey">AC</span><span class="casio-arrow">&rarr;</span><span class="ckey shift">SHIFT</span>+<span class="ckey">1</span><span class="casio-arrow">&rarr;</span><span class="ckey">4: Var</span><span class="casio-arrow">&rarr;</span><span class="ckey good">2: x&#772;</span> / <span class="ckey good">4: sx</span></div>
-        <div class="casio-note">NEVER choose 3: &sigma;x! Square sx for sample variance s&sup2;.</div>
+function labs() {
+  const lab=Object.hasOwn(labList,state.activeLab)?state.activeLab:'grouped';
+  main.innerHTML=`<section class="study wide"><div class="toolbar"><h1>Visual labs</h1>
+    ${picker('lab-choice','Choose a lab',Object.entries(labList).map(([id,[label]])=>[id,label]),lab)}</div>
+    <div id="lab"></div></section>`;
+  const container=document.querySelector('#lab');
+  labList[lab][1](container);
+  container.addEventListener('click',e=>{
+    if(e.target.closest('.chart-size')){
+      const big=container.classList.toggle('zoom-chart');
+      e.target.textContent=big?'Fit chart':'Enlarge chart';
+      const stage=container.querySelector('.svg-stage');
+      stage.scrollLeft=(stage.scrollWidth-stage.clientWidth)/2;
+    }
+  });
+}
+function exampleList() {
+  return EXAMPLES.filter(ex=> state.exFilter==='all'||(state.exFilter==='errata'&&ex.erratum)||ex.cat===state.exFilter||ex.chapterTag===state.exFilter);
+}
+function examples() {
+  const list=exampleList(),ex=list.find(x=>x.id===state.example)||list[0],i=list.indexOf(ex);
+  const count=state.exMode==='solved'?ex.steps.length:exampleShown??(state.exMode==='step'?1:0);
+  const full=count===ex.steps.length;
+  main.innerHTML=`<section class="study">
+    <div class="toolbar"><h1>Worked examples</h1>
+      ${picker('filter','Example group',[['all','All examples'],['rev','Revision Q1–14'],...Object.entries(TOPIC_NAMES),['errata','Notes corrections']],state.exFilter)}</div>
+    ${picker('example','Choose a problem',list.map((x,j)=>[x.id,(j+1)+'. '+x.title]),ex.id)}
+    <div class="seg">${[['step','Step by step'],['quiz','Quiz me'],['solved','Full solution']].map(([key,title])=>action('mode/'+key,title,state.exMode===key?'primary':'soft')).join('')}</div>
+    <article class="ex-card">
+      <span class="overline">${ex.source}</span><h2>${ex.title}</h2>
+      <div class="ex-prompt">${ex.prompt}</div>
+      ${count && ex.ar?arabic(ex.ar):''}
+      <div class="step-list">${ex.steps.slice(0,count).map(st=>`<div class="step-item"><div class="step-tag">${st.tag}</div><div class="step-body">${st.html}</div></div>`).join('')}</div>
+      ${full?`<div class="callout ok"><strong>Answer</strong><br>${text(ex.answer)}</div>${ex.erratum?`<div class="callout trap">${text(ex.erratum)}</div>`:''}`:''}
+      <div class="ex-actions">
+        ${full?action('hide','Hide & retry'):action('reveal',`Show step ${count+1} of ${ex.steps.length}`,'primary')}
+        ${full?'':action('all','Show answer')}
       </div>
-      <div class="casio-card">
-        <div class="casio-title">Permutations, Combinations, Factorials, Euler e &amp; Definite Integrals</div>
-        <div class="casio-seq">
-          <span class="ckey">nPr</span>: <span class="ckey shift">SHIFT</span>+<span class="ckey">&times;</span> &nbsp;|&nbsp;
-          <span class="ckey">nCr</span>: <span class="ckey shift">SHIFT</span>+<span class="ckey">&divide;</span> &nbsp;|&nbsp;
-          <span class="ckey">x!</span>: <span class="ckey shift">SHIFT</span>+<span class="ckey">x<sup>&minus;1</sup></span> &nbsp;|&nbsp;
-          <span class="ckey">e<sup>x</sup></span>: <span class="ckey shift">SHIFT</span>+<span class="ckey">ln</span> &nbsp;|&nbsp;
-          <span class="ckey">&int;<sub>a</sub><sup>b</sup></span>: verify Continuous PDF integrals!
-        </div>
-      </div>
+    </article>
+    <div class="flex-between">${i?action('before','← Previous'):''}<span>${i+1} of ${list.length}</span>${i+1<list.length?action('after','Next example →'):''}</div>
+  </section>`;
+}
+function launch(mode,pool=BANK) {
+  if(!state.session && pool.length) state.session=startSession(mode,pool);
+  go('practice');
+}
+function clockLabel(s) {
+  const left=secondsLeft(s);
+  return [Math.floor(left/60),left%60].map(x=>String(x).padStart(2,'0')).join(':');
+}
+function updateClock() {
+  const s=state.session;
+  if(s?.mode!=='mock'||s.finished) return false;
+  const clock=document.querySelector('#clock');
+  if(clock) clock.textContent=clockLabel(s);
+  if(secondsLeft(s)) return false;
+  finish(state);
+  s.expired=true;
+  render();
+  return true;
+}
+function practice() {
+  if(state.session) return quiz(state.session);
+  if(examMenu==='numbers') return numbers();
+  const last=state.lastMock;
+  const traps=BANK.filter(q=>q.trap);
+  main.innerHTML=`<section class="study">
+    <h1>Practice &amp; exams</h1>
+    <div class="card exam-panel">
+      <h2>Quick practice</h2><p>Five questions, one per topic. Get a hint or check the reasoning after each answer.</p>
+      ${action('quick','Start 5 questions →','primary')}
     </div>
-
-    <!-- 3. Searchable Course Z-Table -->
-    <div class="card">
-      <div class="flex-between">
-        <div>
-          <h2>3. Course Left-Tail Z-Table (&Phi;(z), 0.00&ndash;3.09)</h2>
-          <p class="muted" style="font-size:13px;">${zHintText}</p>
-        </div>
-        <input id="guide-z-search" type="text" value="${guideZQuery}" placeholder="e.g. 1.25 or 0.9000" style="padding:8px 12px;border-radius:10px;border:1px solid var(--border-strong);background:var(--bg-inset);font-family:var(--font-mono);width:170px;" />
-      </div>
-      <div class="ztable-wrap" id="guide-z-wrap">
-        <table class="ztable">
-          <thead>
-            <tr>
-              <th class="z-corner">Z</th>
-              ${Array.from({ length: 10 }, (_, c) => `<th>.0${c}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>
-            ${Z_TABLE.map(row => `
-              <tr data-grow="${row.rowLabel}" class="${spotlightZ && row.rowLabel === spotlightZ.slice(0, 3) ? 'z-hi-row' : ''}">
-                <td class="z-row-hdr">${row.rowLabel}</td>
-                ${row.cells.map(cell => `<td class="${spotlightZ === cell.z ? 'z-hi-cell' : ''}">${cell.str}</td>`).join('')}
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
+    <div class="card exam-panel">
+      <h2>Timed mock exam</h2><p>15 mixed questions · 30 minutes. Review answers before grading. The timer keeps running if you leave.</p>
+      ${last?`<p>Last score <strong>${Number(last.right)} / ${Number(last.total)}</strong></p>`:''}
+      ${action('mock','Start exam')}
     </div>
-
-    <!-- 4. All 12 Handwritten Notes Errata -->
-    <div class="card">
-      <h2>4. All ${PDF_ERRATA.length} Handwritten Notes Typos &amp; Corrections</h2>
-      <p class="muted mt-8">Every arithmetic slip, dropped minus sign, or omission caught across the 8 course PDFs so you don’t memorize an error before the exam.</p>
-      <div class="table-wrap mt-12">
-        <table class="data-table">
-          <thead><tr><th>Source</th><th>Topic</th><th>What PDF Wrote</th><th>Verified Correction</th></tr></thead>
-          <tbody>
-            ${PDF_ERRATA.map(e => `
-              <tr>
-                <td class="mono" style="white-space:nowrap;">${e.where}</td>
-                <td><strong>${e.topic}</strong></td>
-                <td style="color:var(--red);">${e.pdfWrote}</td>
-                <td style="color:var(--green);font-weight:600;">${e.verifiedFix}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
+    <div class="card exam-panel">
+      <h2>Choose what to practise</h2>
+      <div class="study-tools">${state.mistakes.length?action('mistakes','My mistakes ('+state.mistakes.length+')','primary'):'<span class="muted">No mistakes to retry yet</span>'}
+        ${action('numbers','New numbers') }${action('traps','Tricky questions ('+traps.length+')')}</div>
+      ${picker('practice-group','Choose a topic',[['all',`All ${BANK.length} questions`],...TOPICS.map(t=>[t.id,t.title+' ('+questionsOf(t.id).length+')']),['ch1','All chapter 1 ('+BANK.filter(q=>q.ch==='ch1').length+')'],['ch3','All chapter 3 ('+BANK.filter(q=>q.ch.startsWith('ch3')).length+')']],'all')}
+      ${action('groupQuiz','Start topic practice')}
     </div>
-  `;
-
-  if (spotlightZ) {
-    const wrap = main.querySelector('#guide-z-wrap');
-    const rowEl = wrap && wrap.querySelector(`tr[data-grow="${spotlightZ.slice(0, 3)}"]`);
-    if (wrap && rowEl) wrap.scrollTop = Math.max(0, rowEl.offsetTop - 90);
+  </section>`;
+}
+const problemTypes={any:'Mixed practice',raw_stats:'Range, median & mean',counting:'Counting',bayes:'Bayes’ rule',pmf_k:'Find k and the mean',pdf_clamp:'Density & limits',hyper:'Hypergeometric',binom:'Binomial',poisson:'Poisson',normal_fwd:'Normal · find area',normal_inv:'Normal · find Z'};
+function newProblem(){
+  fresh=generateFreshProblem(freshTopic);
+  draft=[];marks=[];reveal=0;
+  examMenu='numbers';render();
+}
+function numbers() {
+  main.innerHTML=`<section class="study">
+    <div class="toolbar">${action('exit','‹ Practice','link')}${picker('problem-type','Problem type',Object.entries(problemTypes),freshTopic)}</div>
+    <div class="card"><span class="overline">${fresh.tag}</span>
+      <h2>${fresh.prompt}</h2>
+      <form id="calculate">
+        ${fresh.fields.map(([label,expected,places=4],i)=>`<label class="answer-row">${label}
+          <input type="text" inputmode="decimal" autocomplete="off" name="ans${i}" placeholder="${places?'To '+places+' decimals':'Whole number'}" value="${text(draft[i]??'')}">
+          ${marks.length?`<small class="${marks[i]?'good':'retry'}">${marks[i]?'Correct':marks[i]===null?'Enter a number':'Try again'}</small>`:''}</label>`).join('')}
+        <div class="ex-actions"><button class="btn btn-primary" type="submit">Check answer</button>${action('fresh','New numbers')}</div>
+      </form>
+      ${reveal>0?`<div class="callout">${fresh.hint1}</div>`:''}
+      ${reveal>1?`<div class="callout">${fresh.hint2}</div>`:''}
+      ${reveal===3?`<div class="callout ok">${fresh.solution}</div>${arabic(fresh.ar)}`:`<div class="ex-actions">${reveal<2?action('more',reveal?'Show setup':'Get a hint'):''}${action('solution','Show solution')}</div>`}
+    </div></section>`;
+}
+function quiz(s) {
+  if(s.finished) return results(s);
+  const items=sessionItems(s),q=items[s.idx], picked=s.answers[q.id], exam=s.mode==='mock';
+  const feedback=!exam && picked!==undefined;
+  const {skipped}=result(s);
+  main.innerHTML=`<section class="study">
+    <div class="toolbar">
+      ${action('quit','‹ Exit','link')}
+      <strong>${s.review?'Review':`Question ${s.idx+1} of ${items.length}`}</strong>
+      ${exam?`<strong id="clock">${clockLabel(s)}</strong>`:action('review','Overview','link')}
+    </div>
+    ${s.confirmExit?`<div class="card"><h2>End this attempt?</h2>
+      <p>Leaving here discards this attempt. To keep it, use the other tabs or close the page.${exam?' The timer will continue.':''}</p>
+      <div class="ex-actions">${action('keep','Keep going','primary')}${action('exit','Discard attempt')}</div></div>`:
+    s.review?`<div class="card"><h1>${skipped.length?'Check before grading':'All questions answered'}</h1>
+      <p>${skipped.length?`${skipped.length} unanswered. Blanks count as missed.`:'Tap a number to revisit it.'}</p>
+      <div class="jump-grid">${items.map((item,i)=>`<button data-action="jump/${i}" class="btn ${s.answers[item.id]===undefined?'blank':'btn-soft'}" aria-label="Question ${i+1}, ${s.answers[item.id]===undefined?'unanswered':'answered'}">${i+1}${s.answers[item.id]===undefined?' ·':' ✓'}</button>`).join('')}</div>
+      <div class="ex-actions">${skipped.length?action('jump/'+items.indexOf(skipped[0]),'First unanswered','primary'):action('jump/'+s.idx,'Back')}
+        ${action('grade',skipped.length?'Grade with blanks':'Grade answers',skipped.length?'soft':'primary')}</div></div>`:
+    `<div class="card question">
+      ${progress(s.idx+1,items.length)}
+      <span class="overline">${TOPIC_NAMES[q.ch]}</span>
+      <h2>${text(q.q)}</h2>
+      ${choices(q,picked,feedback,s.order[q.id])}
+      ${feedback?explanation(q,picked):!exam && s.hints[q.id]?`<div class="callout">${text(q.hint)}</div>`:''}
+      <div class="step-actions">
+        ${s.idx?action('jump/'+(s.idx-1),'← Back'):''}
+        ${exam?action('review','Review','link'):!feedback?action('quizHint',s.hints[q.id]?'Hide hint':'Hint','link'):''}
+        ${s.idx+1<items.length?action('jump/'+(s.idx+1),picked===undefined?'Skip →':'Next →','primary'):action('review','Review & finish','primary')}
+      </div>
+      ${feedback?action('recap/'+q.id,'Review the idea','link'):''}
+    </div>`}</section>`;
+}
+function results(s) {
+  const {missed,skipped,scores,right,total}=result(s);
+  main.innerHTML=`<section class="study">
+    <div class="card">
+      <div class="overline">${s.expired?'Time is up':s.mode==='mock'?'Mock exam':'Practice'} · Results</div>
+      <h1>${right} / ${total} correct</h1>
+      <p>${missed.length?`${missed.length} to review, including ${skipped.length} unanswered.`:'All correct. Try new numbers to check the method.'}</p>
+      <div class="score-list">${Object.entries(scores).map(([id,v])=>`<div class="flex-between"><span>${TOPIC_NAMES[id]}</span><strong>${v.right} / ${v.total}</strong></div>`).join('')}</div>
+      <div class="ex-actions">${missed.length?action('retry','Retry these '+missed.length,'primary'):''}${action('exit','Back to practice')}</div>
+    </div>
+    ${[...missed,...sessionItems(s).filter(q=>!missed.includes(q))].map(q=>{
+      const a=s.answers[q.id], ok=q.correct===a;
+      return `<details class="card" ${ok?'':'open'}><summary>${ok?'✓':'Review'} · Q${s.ids.indexOf(q.id)+1} · ${text(q.q)}</summary>
+        ${ok?'':`<p>Your answer · ${text(q.options[a]??'Unanswered')}</p>`}
+        <p><strong>Answer · ${text(q.options[q.correct])}</strong></p><p>${text(q.explain)}</p>${arabic(text(q.ar))}
+        ${action('recap/'+q.id,'Review · '+lessonFor(q).title,'link')}</details>`;
+    }).join('')}</section>`;
+}
+function guide() {
+  const d=DECISION_MAP.find(item=>item.id===decisionActive);
+  main.innerHTML=`<section class="study">
+    <div class="toolbar"><h1>Exam guide</h1>${action('print','Print','link')}</div>
+    <div class="seg">${[['formula','Formulas'],['casio','Casio'],['z','Z-table'],['fix','Notes']].map(([key,title])=>action('guide/'+key,title,guideTab===key?'primary':'soft')).join('')}</div>
+    ${guideTab==='formula'?`<div class="card">
+      <h2>Which formula fits?</h2>
+      ${picker('decision','Question type',DECISION_MAP.map((v,i)=>[v.id,['Raw data','Grouped data','Counting','Events & sets','Bayes’ rule','Discrete PMF','Continuous PDF','Hypergeometric','Binomial','Poisson','Normal'][i]]),decisionActive)}
+      <p>${text(d.cue)}</p>${arabic(text(d.arCue))}
+      <div class="illustration">${text(d.formula)}</div><p>${text(d.trap)}</p>
+    </div>`:guideTab==='z'?`<div class="card">
+      <h2>Find a table entry</h2>
+      <div class="lookup">${picker('lookup','Look up by',[['z','Z score'],['area','Left area']],lookupMode)}
+      <input id="lookup-value" type="text" inputmode="decimal" aria-label="Table value" placeholder="${lookupMode==='z'?'1.25':'0.9000'}" value="${text(guideZQuery)}">
+      ${lookupMode==='z'?'<button type="button" class="btn btn-soft" aria-label="Change sign" data-action="sign">±</button>':''}</div>
+      <p id="lookup-result" aria-live="polite"></p>
+      <div class="ztable-wrap"><table class="ztable">
+        <thead><tr><th>Z</th>${Z_TABLE[0].cells.map((_,i)=>`<th>.0${i}</th>`).join('')}</tr></thead>
+        <tbody>${Z_TABLE.map(r=>`<tr><td class="z-row-hdr">${r.rowLabel}</td>${r.cells.map(c=>`<td data-z="${c.z}">${c.str}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table></div></div>`:guideTab==='fix'?`<h2>Check the handwritten notes</h2>${PDF_ERRATA.map(e=>`<details class="card"><summary>${text(e.topic)}</summary><small>${e.where}</small><p>In the notes · ${text(e.pdfWrote)}</p><div class="callout ok">${text(e.verifiedFix)}</div></details>`).join('')}`:calculator()}
+  </section>`;
+  if(guideTab==='z') lookup();
+}
+function lookup() {
+  const output=main.querySelector('#lookup-result'), raw=normalizeNumber(guideZQuery);
+  const num=Number(raw), area=lookupMode==='area';
+  main.querySelector('.z-hi-cell')?.classList.remove('z-hi-cell');
+  if(!raw || !/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(raw) || (area ? num<0.001||num>0.999 : Math.abs(num)>3.09)) {
+    output.textContent=area?'Enter a left area from 0.001 to 0.999.':'Enter Z from −3.09 to 3.09. The table shows positive Z.';
+    return;
   }
-
-  main.querySelector('#btn-print').addEventListener('click', () => window.print());
-  main.querySelectorAll('[data-dec]').forEach(b => {
-    b.addEventListener('click', () => { decisionActive = b.dataset.dec; render(); });
-  });
-  const zInput = main.querySelector('#guide-z-search');
-  zInput.addEventListener('input', e => {
-    guideZQuery = e.target.value;
-    render();
-    const again = document.getElementById('guide-z-search');
-    if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
-  });
+  const negative=area?num<0.5:num<0;
+  const z=area?zTableInverseClosest(negative?1-num:num).zStr:Math.abs(num).toFixed(2);
+  const el=main.querySelector(`[data-z="${z}"]`);
+  el.classList.add('z-hi-cell');
+  output.textContent=`Z ≈ ${negative?'−':''}${z} · Left area ≈ ${negative?'1 − '+el.textContent+' = '+(1-Number(el.textContent)).toFixed(4):el.textContent}. Row ${z.slice(0,3)}, column 0.0${z.at(-1)}.`;
+  const wrap=main.querySelector('.ztable-wrap');
+  wrap.scrollTop=el.offsetTop-90;
+  wrap.scrollLeft=el.offsetLeft-wrap.clientWidth/2;
+}
+function calculator(){
+  return `<div class="card"><h2>Casio fx-991ES / fx-570ES</h2>
+    <h3>Mean and sample spread</h3>
+    <ol><li>Choose MODE → STAT → 1-VAR.</li><li>Enter each reading with =, then AC.</li><li>SHIFT → 1 → Var. Choose x̄ for the mean or sx for the sample standard deviation. Square sx for sample variance.</li></ol>
+    <p>σx gives the population standard deviation. Check the labels if your menu numbers differ.</p>
+    <h3>Counting and distributions</h3>
+    <div class="illustration"><span>nPr → n SHIFT × r</span><span>nCr → n SHIFT ÷ r</span><span>x! → x SHIFT x⁻¹</span><span>eˣ → SHIFT ln</span></div>
+    <p>For a continuous density, check the area using the definite integral key and the limits inside the support.</p>
+  </div>`;
 }
 
-// ==================== GLOBAL WIRE-UP ====================
-document.querySelectorAll('[data-tab]').forEach(btn => {
-  btn.addEventListener('click', () => setTab(btn.dataset.tab));
-});
-document.getElementById('btn-home').addEventListener('click', () => {
-  state.activeModule = null;
-  setTab('learn');
-});
-document.getElementById('btn-ar').addEventListener('click', () => {
-  state.showAr = !state.showAr;
-  saveState();
-  applyChromePrefs();
-  toast(state.showAr ? 'Arabic intuition ON (EN + عربي)' : 'English-only exam mode');
-});
-document.getElementById('btn-theme').addEventListener('click', () => {
-  state.theme = state.theme === 'dark' ? 'light' : 'dark';
-  saveState();
-  applyChromePrefs();
-});
-
-// Register offline service worker (safe on HTTPS / localhost)
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+function exampleAt(index) {
+  state.example=exampleList()[index]?.id;
+  exampleShown=null;
+  render();
 }
-
-// Initial paint
-document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('active', el.dataset.tab === state.tab));
-render();
+function advance(l,dir) {
+  const list=lessonsOf(l.module), next=list[list.indexOf(l)+dir]||list.find(x=>!state.done.includes(x.id));
+  if(next) return openLesson(next);
+  endTopic(l.module);
+}
+function pickAnswer(index) {
+  if(state.tab==='learn') {
+    const l=currentLesson(state.activeModule);
+    state.lessonAnswers[l.id]=index;
+    if(!state.done.includes(l.id)) state.done.push(l.id);
+    if(lessonsOf(l.module).every(x=>state.done.includes(x.id)) && !state.completedModules.includes(l.module)) state.completedModules.push(l.module);
+    recordAnswer(state,l,index);
+  } else {
+    const s=state.session, q=sessionItems(s)[s.idx];
+    s.answers[q.id]=index;
+    if(s.mode!=='mock') recordAnswer(state,q,index);
+  }
+  render(false);
+  main.querySelector('.step-actions')?.scrollIntoView({block:'nearest'});
+}
+function handle(cmd,id) {
+  if(updateClock()) return;
+  const l=currentLesson(state.activeModule),s=state.session;
+  const list=exampleList(),ex=list.find(x=>x.id===state.example)||list[0];
+  switch(cmd){
+    case 'topics': state.activeModule=null;return go('learn');
+    case 'topic':return openLesson(currentLesson(id));
+    case 'resume':return openLesson(nextLesson());
+    case 'pick':return pickAnswer(Number(id));
+    case 'prev':return advance(l,-1);
+    case 'next':{
+      const list=lessonsOf(l.module);
+      if (list.at(-1)===l && list.filter(x=>!state.done.includes(x.id)).every(x=>x.id===l.id) && !state.done.includes(l.id)) return handle('topics');
+      return advance(l,1);
+    }
+    case 'check':state.checking=l.id;return render();
+    case 'reread':state.checking=null;hint=false;return render();
+    case 'hint':hint=!hint;return render(false);
+    case 'again':delete state.lessonAnswers[l.id];hint=false;return render();
+    case 'moduleQuiz':return launch('drill',questionsOf(l.module));
+    case 'topicRetry':return launch('retry',lessonsOf(l.module).filter(q=>state.mistakes.includes(q.id)));
+    case 'lab':state.activeLab=id;return go('labs');
+    case 'worked':{
+      const example=TOPICS.find(t=>t.id===l.module).example;
+      state.example=({
+        'm1-frequency':'ex-ch1-balls','m1-middle':'rev-q1-q4','m2-running':'ex-ch1-puzzle90',
+        'm3-complement':'rev-q5','m3-union':'ex-ch2-tests','m3-given':'ex-ch2-tests','m3-independent':'ex-ch2-tests',
+        'm3-bayes':'ex-ch2-plants','m3-total':'ex-ch2-plants','m4-cdf':'rev-q8-q9','m4-integral':'rev-q10-q11',
+        'm4-mass':'rev-q6-q7','m5-poisson':'ex-ch3p2-poisson','m5-approx':'ex-ch3p2-poisson',
+        'm5-binomial':'ex-ch3p2-binom','m5-tail':'ex-ch3p2-binom','m6-inverse':'rev-q12-q14','m6-read':'rev-q12-q14'
+      })[l.id]||example;
+      state.exFilter=l.ch;state.exMode='step';exampleShown=null;return go('examples');
+    }
+    case 'after':return exampleAt(list.indexOf(ex)+1);
+    case 'before':return exampleAt(list.indexOf(ex)-1);
+    case 'mode':state.exMode=id;exampleShown=null;return render();
+    case 'hide':state.exMode='quiz';exampleShown=0;return render();
+    case 'reveal':case 'all':
+      exampleShown=cmd==='all'?ex.steps.length:(exampleShown??(state.exMode==='step'?1:0))+1;
+      render(false);
+      main.querySelector('.step-item:last-child')?.scrollIntoView({block:'nearest'});return;
+    case 'practice':return s?go('practice'):state.mistakes.length?handle('mistakes'):launch('quick');
+    case 'exam':return go('practice');
+    case 'quick':case 'mock':return launch(cmd);
+    case 'mistakes':return launch('retry',BANK.filter(q=>state.mistakes.includes(q.id)));
+    case 'traps':return launch('drill',BANK.filter(q=>q.trap));
+    case 'groupQuiz':{
+      const key=main.querySelector('#practice-group').value;
+      return launch('drill',key==='all'?BANK:key.startsWith('ch')?BANK.filter(q=>q.ch.startsWith(key)):questionsOf(key));
+    }
+    case 'quit':s.confirmExit=true;return render();
+    case 'keep':s.confirmExit=false;return render();
+    case 'exit':state.session=null;return go('practice');
+    case 'quizHint':{const k=s.ids[s.idx];s.hints[k]=!s.hints[k];return render(false);}
+    case 'jump':s.idx=Number(id);s.review=false;return render();
+    case 'review':s.review=true;return render();
+    case 'grade':finish(state);return render();
+    case 'retry':state.session=null;return launch('retry',result(s).missed);
+    case 'recap':return openLesson(lessonFor(questionById(id)));
+    case 'fresh':case 'numbers':return newProblem();
+    case 'more':reveal++;return render(false);
+    case 'solution':reveal=3;return render(false);
+    case 'guide':guideTab=id;return render();
+    case 'sign':{
+      const raw=normalizeNumber(guideZQuery);
+      guideZQuery=raw.startsWith('-')?raw.slice(1):'-'+raw.replace(/^\+/,'');
+      const field=main.querySelector('#lookup-value');
+      field.value=guideZQuery;
+      field.focus();
+      return lookup();
+    }
+    case 'print':return window.print();
+  }
+}
+main.addEventListener('click',e=>{
+  const button=e.target.closest('button[data-action]');
+  if(button && !button.disabled) handle(...button.dataset.action.split('/'));
+});
+main.addEventListener('change',e=>{
+  const value=e.target.value;
+  switch(e.target.id){
+    case 'step-choice':return openLesson(questionById(value));
+    case 'lab-choice':state.activeLab=value;return render();
+    case 'example':state.example=value;exampleShown=null;return render();
+    case 'filter':state.exFilter=value;return exampleAt(0);
+    case 'problem-type':freshTopic=value;return newProblem();
+    case 'decision':decisionActive=value;return render();
+    case 'lookup':lookupMode=value;guideZQuery='';return render();
+  }
+});
+main.addEventListener('input',e=>{
+  if(e.target.id==='lookup-value'){guideZQuery=e.target.value;lookup();}
+  if(e.target.form?.id==='calculate'){
+    draft=Array.from(new FormData(e.target.form).values());
+    marks=[];main.querySelectorAll('.answer-row small').forEach(x=>x.remove());
+  }
+});
+main.addEventListener('submit',e=>{
+  e.preventDefault();
+  draft=Array.from(new FormData(e.target).values());
+  marks=fresh.fields.map(([,answer,places=4],i)=>checkNumber(draft[i],answer,places));
+  if(marks.every(x=>x===true)) reveal=3;
+  render(false);
+});
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{
+  if(btn.dataset.tab==='learn'&&state.tab==='learn') state.activeModule=null;
+  go(btn.dataset.tab);
+}));
+document.querySelector('#btn-home').addEventListener('click',()=>handle('topics'));
+document.querySelector('#btn-ar').addEventListener('click',()=>{state.showAr=!state.showAr;save();preferences();});
+document.querySelector('#btn-theme').addEventListener('click',()=>{state.theme=state.theme==='dark'?'light':'dark';save();preferences();});
+document.addEventListener('visibilitychange',updateClock);
+window.addEventListener('pageshow',updateClock);
+setInterval(updateClock,1000);
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !document.documentElement.hasAttribute('data-standalone')) {
+  const previous = navigator.serviceWorker.controller;
+  if(previous) navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+if(!updateClock()) render();

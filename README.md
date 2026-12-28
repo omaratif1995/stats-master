@@ -1,23 +1,27 @@
-# StatReady — Interactive Engineering Statistics Study Guide (Ch. 1–3)
+# StatReady — Engineering Statistics
 
-## How to open it
-- **Easiest: double-click `StatReady-standalone.html`** in this folder. It is a single self-contained file (all lessons, labs, examples and the mock exam inside), works offline, no server needed.
-- Or serve the full project: `index.html` needs a local web server (double-clicking it directly shows a blank page, because browsers block ES-module imports from `file://`).
+[Open StatReady](https://omaratif1995.github.io/stats-master/) on a phone or laptop. For a fully offline copy, save `StatReady-standalone.html` and open it in a browser. All study content and graphics are inside that file.
 
+## Study in short sessions
 
-Mobile-first, offline-ready interactive web app for Engineering Statistics covering **Chapter 1 (Data Treatment)**, **Chapter 2 (Sets, Counting & Probability)**, and **Chapter 3 (PMF/PDF, Hypergeometric, Binomial, Poisson & Normal Distribution)**.
+1. **Learn** covers chapters 1–3 in 36 steps. Read one idea, follow the numbers, then try the short question. Use **Read again** or **Hint** if you get stuck. Each topic also has formulas and full notes.
+2. **Labs** lets you change values and see what happens to histograms and ogives, Venn diagrams, a Bayes tree, probability mass and density, count models and normal curves. On phones, tap **Enlarge chart** to inspect labels.
+3. **Examples** contains 19 sets of worked problems. Reveal one step at a time or try **Quiz me** to hide the solution.
+4. **Practice** has 60 questions, five-question rounds, focused topic practice, a mistake list and ten types of calculations with new numbers. The mock exam gives you 30 minutes for 15 questions. You can revisit questions before grading and review the reasoning afterwards.
+5. **Guide** helps you choose a formula, use a Casio calculator, look up Z scores and areas, and check common errors in the notes.
 
-## Highlights
+Switch between English only and English with short Arabic explanations. Progress and exam answers are saved in the current browser when storage is available. The website and the downloaded file keep separate progress. The clock keeps running if you leave a timed exam.
 
-- **6 Guided Visual Modules:** Complete step-by-step progression from raw counts to grouped data, counting rules (`nPr`/`nCr`), Venn diagrams, Bayes' rule, discrete/continuous distributions, and the Normal Z-table.
-- **6 Interactive Visual Labs:**
-  1. **Grouped Histogram, Frequency Polygon, Mode X-Crossing & Less/More Ogive Explorer** (with live x-axis probe)
-  2. **Venn Diagram & Exam Keyword Highlighter** (live Independence & De Morgan verification)
-  3. **Three-Plant Probability Tree & Bayes' Rule Explorer**
-  4. **Discrete PMF vs. Continuous PDF Area & Domain-Clamping Explorer**
-  5. **Hypergeometric, Binomial & Poisson Live Lab** (with Poisson time-interval scaler and exam presets)
-  6. **Normal Bell Curve + Live `0.00–3.09` Positive Left-Tail Z-Table** (both Forward and Inverse lookup)
-- **Step-by-Step Worked Examples & Exam Revision Bank:** Progressive reveal, speed-read, and quiz-me modes with color-coded numbers and verified arithmetic corrections.
-- **Timed Mock Exam & Infinite Randomized Problem Generator:** Active recall quizzes, My Mistakes retry queue, and fresh-number generators with progressive hints.
-- **Morning-of-Exam Survival Guide:** Interactive *"Which Formula Do I Use?"* decision map, Casio `fx-991ES` calculator cheat card, searchable Z-table, and bilingual **EN + Simple Arabic (`شرح مبسط`)** toggle.
-- **Offline PWA:** Works seamlessly on phones and laptops once loaded.
+## Running and maintaining the app
+
+Serve this directory over HTTP to use the modular `index.html`. The website also caches the app for offline study after the first successful load. Changes to the cached app require a new cache version in `sw.js`.
+
+Edit the source in `index.html`, `css/` and `js/`. Use a current Node.js version. No package installation is needed.
+
+```sh
+node test.mjs
+node build.mjs
+node build.mjs --check
+```
+
+The build produces the single-file edition. The check verifies that it matches the source and that the service worker lists every imported module.

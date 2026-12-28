@@ -1,3 +1,4 @@
+import { paintLab } from './paint.js';
 import { normalPDF, normalCDF, zTableLookup, buildCourseZTable, zTableInverseClosest, fmt } from '../math.js';
 
 const Z_ROWS = buildCourseZTable();
@@ -19,7 +20,7 @@ const INVERSE_PRESETS = [
   { id: 'inv_ex', label: 'P(Z ≤ K) = 0.8944', invOp: 'lt', area: 0.8944 },
   { id: 'rev13a', label: 'Rev Q13a: P(Z < z₀) = 0.6', invOp: 'lt', area: 0.6000 },
   { id: 'rev13c', label: 'Rev Q13c: P(Z > z₀) = 0.1', invOp: 'gt', area: 0.1000 },
-  { id: 'rev13d', label: 'Rev Q13d: P(−1.24<Z<z₀)=0.8', invOp: 'fromNeg', area: 0.8000, leftNeg: -1.24 },
+  { id: 'rev13d', label: 'Rev Q13d: P(−1.24 &lt; Z &lt; z₀)=0.8', invOp: 'fromNeg', area: 0.8000, leftNeg: -1.24 },
 ];
 
 export function mountNormalLab(container) {
@@ -33,20 +34,26 @@ export function mountNormalLab(container) {
   let invArea = 0.8944;
   let invLeftNeg = -1.24;
 
-  function render() {
+  function render(sliding = false) {
     let z1 = 0, z2 = 0, prob = 0, mirrorSteps = '', hiZList = [];
 
+    const maxArea = invOp==='fromNeg' ? +(zTableLookup(-invLeftNeg) - 0.001).toFixed(4) : 0.999;
+    invArea = Math.min(maxArea, invArea);
     if (mode === 'forward') {
+      const bound = value => Math.max(isX?mu-3*sig:-3.09, Math.min(isX?mu+3*sig:3.09,value));
+      valA=bound(valA);
+      valB=bound(valB);
+      if(op==='between' && valA>valB) valB=valA;
       z1 = isX ? (valA - mu) / sig : valA;
       z2 = isX ? (valB - mu) / sig : valB;
       if (op === 'between' && z1 > z2) { const t = z1; z1 = z2; z2 = t; }
-      const z1r = Math.round(z1 * 100) / 100;
-      const z2r = Math.round(z2 * 100) / 100;
+      const z1r = Math.sign(z1) * Math.round(Math.abs(z1) * 100) / 100;
+      const z2r = Math.sign(z2) * Math.round(Math.abs(z2) * 100) / 100;
 
       const convStr = isX
         ? (op === 'between'
-            ? `Z₁ = (${fmt(valA, 2)} − ${fmt(mu, 1)}) / ${fmt(sig, 1)} = <strong>${z1r.toFixed(2)}</strong> &nbsp;|&nbsp; Z₂ = (${fmt(valB, 2)} − ${fmt(mu, 1)}) / ${fmt(sig, 1)} = <strong>${z2r.toFixed(2)}</strong>`
-            : `Z = (${fmt(valA, 2)} − ${fmt(mu, 1)}) / ${fmt(sig, 1)} = <strong>${z1r.toFixed(2)}</strong>`)
+            ? `Z₁ = (${fmt(valA, 4)} − ${fmt(mu, 3)}) / ${fmt(sig, 3)} = <strong>${z1r.toFixed(2)}</strong> &nbsp;|&nbsp; Z₂ = (${fmt(valB, 4)} − ${fmt(mu, 3)}) / ${fmt(sig, 3)} = <strong>${z2r.toFixed(2)}</strong>`
+            : `Z = (${fmt(valA, 4)} − ${fmt(mu, 3)}) / ${fmt(sig, 3)} = <strong>${z1r.toFixed(2)}</strong>`)
         : '';
 
       if (op === 'lt') {
@@ -112,9 +119,8 @@ export function mountNormalLab(container) {
       } else if (invOp === 'gt') {
         mirrorSteps = `Convert right tail to left tail: P(Z &lt; z₀) = 1 &minus; ${invArea.toFixed(4)} = <strong>${leftTail.toFixed(4)}</strong> &rarr; search table &rarr; z₀ = <span class="hl-ans">${foundZ.toFixed(2)}</span> (table ${hit.tableVal.toFixed(4)})`;
       } else {
-        const piece1 = +(zTableLookup(Math.abs(invLeftNeg)) - 0.5).toFixed(4);
-        const piece2 = +(invArea - piece1).toFixed(4);
-        mirrorSteps = `Piece ① (${invLeftNeg} to 0) = &Phi;(${Math.abs(invLeftNeg).toFixed(2)}) &minus; 0.5 = ${piece1.toFixed(4)} &rarr; Piece ② = ${invArea.toFixed(4)} &minus; ${piece1.toFixed(4)} = ${piece2.toFixed(4)} &rarr; Total Left Tail = 0.5 + ${piece2.toFixed(4)} = <strong>${leftTail.toFixed(4)}</strong> &rarr; z₀ = <span class="hl-ans">${foundZ.toFixed(2)}</span>`;
+        const lower = +(1-zTableLookup(-invLeftNeg)).toFixed(4);
+        mirrorSteps = `Left area at ${invLeftNeg} = ${lower.toFixed(4)}. Add the requested area: ${lower.toFixed(4)} + ${invArea.toFixed(4)} = ${leftTail.toFixed(4)}. ${isNegZ?'Mirror to '+lookupP.toFixed(4)+' and use a negative Z.':''} Closest z₀ ≈ <strong>${foundZ.toFixed(2)}</strong>.`;
       }
     }
 
@@ -122,16 +128,16 @@ export function mountNormalLab(container) {
     const primaryZStr = activeZStrs[activeZStrs.length - 1];
     const [hiRowLbl, hiColLbl] = [primaryZStr.slice(0, 3), '0.0' + primaryZStr.slice(3)];
 
-    container.innerHTML = `
+    paintLab(container, `
       <div class="lab-box">
         <div class="lab-head">
           <div>
             <span class="badge badge-blue">Interactive Lab 6 &middot; Ch. 3 Part 3</span>
-            <h3 style="margin-top:4px;">Normal Bell Curve &amp; Live 0.00&ndash;3.09 Z-Table</h3>
+            <h3 style="margin-top:4px;">Normal curve &amp; Z-table</h3>
           </div>
           <div class="chip-row" style="margin:0;">
-            <button class="chip ${mode === 'forward' ? 'active' : ''}" data-mode="forward" type="button">Forward (Find Area)</button>
-            <button class="chip ${mode === 'inverse' ? 'active' : ''}" data-mode="inverse" type="button">Inverse (Area &rarr; z₀)</button>
+            <button class="chip ${mode === 'forward' ? 'active' : ''}" data-mode="forward" type="button">Find area</button>
+            <button class="chip ${mode === 'inverse' ? 'active' : ''}" data-mode="inverse" type="button">Find Z</button>
           </div>
         </div>
 
@@ -148,14 +154,14 @@ export function mountNormalLab(container) {
         ${mode === 'forward' ? `
           <div class="lab-controls mt-12">
             <div class="ctrl-group">
-              <label>Variable Type</label>
+              <label>Variable</label>
               <select id="n-var">
                 <option value="Z" ${!isX ? 'selected' : ''}>Standard Normal Z ~ N(0, 1)</option>
                 <option value="X" ${isX ? 'selected' : ''}>General Normal X ~ N(μ, σ)</option>
               </select>
             </div>
             <div class="ctrl-group">
-              <label>Region Type</label>
+              <label>Region</label>
               <select id="n-op">
                 <option value="lt" ${op === 'lt' ? 'selected' : ''}>Left tail (&le; a)</option>
                 <option value="gt" ${op === 'gt' ? 'selected' : ''}>Right tail (&ge; a)</option>
@@ -167,13 +173,13 @@ export function mountNormalLab(container) {
               <div class="ctrl-group"><label>Std Dev &sigma; <span>${sig}</span></label><input type="number" min="0.1" step="0.5" value="${sig}" id="n-sig"/></div>
             ` : ''}
             <div class="ctrl-group">
-              <label>${op === 'between' ? 'Lower a' : 'Value a'} <span>${fmt(valA, 2)}</span></label>
-              <input type="range" min="${isX ? mu - 3 * sig : -3.09}" max="${isX ? mu + 3 * sig : 3.09}" step="${isX ? sig * 0.1 : 0.05}" value="${valA}" id="n-a"/>
+              <label>${op === 'between' ? 'Lower a' : 'Value a'} <span>${fmt(valA, 4)}</span></label>
+              <input type="range" min="${isX ? mu - 3 * sig : -3.09}" max="${isX ? mu + 3 * sig : 3.09}" step="${isX ? sig * 0.01 : 0.01}" value="${valA}" id="n-a"/>
             </div>
             ${op === 'between' ? `
               <div class="ctrl-group">
-                <label>Upper b <span>${fmt(valB, 2)}</span></label>
-                <input type="range" min="${isX ? mu - 3 * sig : -3.09}" max="${isX ? mu + 3 * sig : 3.09}" step="${isX ? sig * 0.1 : 0.05}" value="${valB}" id="n-b"/>
+                <label>Upper b <span>${fmt(valB, 4)}</span></label>
+                <input type="range" min="${isX ? mu - 3 * sig : -3.09}" max="${isX ? mu + 3 * sig : 3.09}" step="${isX ? sig * 0.01 : 0.01}" value="${valB}" id="n-b"/>
               </div>
             ` : ''}
           </div>
@@ -188,8 +194,8 @@ export function mountNormalLab(container) {
               </select>
             </div>
             <div class="ctrl-group">
-              <label>Given Area <span>${invArea.toFixed(4)}</span></label>
-              <input type="range" min="0.02" max="0.99" step="0.005" value="${invArea}" id="inv-area"/>
+              <label>Area <span>${invArea.toFixed(4)} (max ${maxArea})</span></label>
+              <input type="range" min="0.001" max="${maxArea}" step="0.0001" value="${invArea}" id="inv-area"/>
             </div>
             ${invOp === 'fromNeg' ? `
               <div class="ctrl-group">
@@ -241,15 +247,17 @@ export function mountNormalLab(container) {
           <strong>قاعدة المراية للجدول:</strong> جدول الامتحان بيدي <strong>المساحة اللي على شمال Z الموجبة فقط</strong> (من 0.5000 لحد 0.9990). لو Z سالب أو المساحة على اليمين: اقلبها بالمراية أو اطرح من 1! ولو المسألة عكسية: دوّر على المساحة جوه الجدول واقرأ الصف + العمود.
         </div>
       </div>
-    `;
-
+    `, sliding, mode === 'forward' ? 'Area ≈ ' + prob.toFixed(4) : 'Z ≈ ' + z2.toFixed(2));
     // Scroll highlighted row into view smoothly inside the table wrapper only
     const wrap = container.querySelector('#ztable-scroll');
     const hiRowEl = wrap && wrap.querySelector(`tr[data-zrow="${hiRowLbl}"]`);
     if (wrap && hiRowEl) {
       wrap.scrollTop = Math.max(0, hiRowEl.offsetTop - 90);
+      const cell=wrap.querySelector(`[data-zpick="${primaryZStr}"]`);
+      if(cell) wrap.scrollLeft=cell.offsetLeft-wrap.clientWidth/2;
     }
 
+    if (sliding) return;
     container.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; render(); }));
     container.querySelectorAll('[data-fp]').forEach(b => {
       b.addEventListener('click', () => {
@@ -273,13 +281,13 @@ export function mountNormalLab(container) {
       });
     });
 
-    const on = (id, ev, fn) => { const el = container.querySelector(id); if (el) el.addEventListener(ev, e => { fn(e.target.value); render(); }); };
+    const on = (id, ev, fn) => { const el = container.querySelector(id); if (el) el.addEventListener(ev, e => { fn(e.target.value); render(ev === 'input'); }); };
     on('#n-var', 'change', v => { isX = v === 'X'; valA = isX ? mu - sig : 1.25; valB = isX ? mu + 1.5 * sig : 2.75; });
     on('#n-op', 'change', v => { op = v; });
     on('#n-mu', 'change', v => { mu = Number(v) || 0; });
     on('#n-sig', 'change', v => { sig = Math.max(0.1, Number(v) || 1); });
     on('#n-a', 'input', v => { valA = Number(v); });
-    on('#n-b', 'input', v => { valB = Number(v); });
+    on('#n-b', 'input', v => { valB = Number(v); if (valA>valB) valA=valB; });
     on('#inv-op', 'change', v => { invOp = v; });
     on('#inv-area', 'input', v => { invArea = Number(v); });
     on('#inv-neg', 'input', v => { invLeftNeg = Number(v); });
@@ -325,11 +333,11 @@ function renderBellSVG(op, z1, z2, xParams, prob) {
 
   const markers = (op === 'between' ? [z1, z2] : [z1]).map(zv => {
     const cz = Math.max(zMin, Math.min(zMax, zv));
-    const dx = cz < -0.2 ? -24 : cz > 0.2 ? 24 : 0;
+    const dx = op==='between' ? (zv===z1 ? -45 : 45) : 0;
     return `
       <line x1="${xOf(cz)}" y1="${yOf(normalPDF(cz))}" x2="${xOf(cz)}" y2="${yOf(0)}" stroke="var(--red)" stroke-width="2"/>
       <circle cx="${xOf(cz)}" cy="${yOf(normalPDF(cz))}" r="4.2" fill="var(--red)"/>
-      <text x="${xOf(cz) + dx}" y="${Math.max(18, yOf(normalPDF(cz)) - 11)}" text-anchor="middle" style="fill:var(--red);font-size:11.5px;font-weight:700;font-family:var(--font-mono);">Z=${zv.toFixed(2)}</text>
+      <text x="${Math.max(46,Math.min(W-46,xOf(cz) + dx))}" y="${Math.max(18, yOf(normalPDF(cz)) - 11)}" text-anchor="middle" style="fill:var(--red);font-size:11.5px;font-weight:700;font-family:var(--font-mono);">Z=${zv.toFixed(2)}</text>
     `;
   }).join('');
 
