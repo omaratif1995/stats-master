@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Interactive visual study guide for Engineering Statistics (Ch. 1–3): Data Treatment, Probability & Bayes, PMF/PDF, Hypergeometric/Binomial/Poisson, Normal Z-Table, Casio shortcuts, and Mock Exam." />
+  <title>StatReady — Interactive Engineering Statistics (Ch. 1–3)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css?v=1" />
+  <script>
+    // Handle Chrome mobile "Desktop site" (~980px) auto-zoom cleanly
+    (function () {
+      var root = document.documentElement, lastW = 0, z = 1;
+      function fit() {
+        var w = window.innerWidth;
+        if (w === lastW && z !== 1) return;
+        lastW = w; z = 1;
+        if (Math.min(screen.width, screen.height) < 600) {
+          if (w / screen.width > 1.15) z = w / screen.width;
+        } else if (navigator.maxTouchPoints > 0 && w >= 900 && window.innerHeight / w > 1.7) {
+          z = w / 400;
+        }
+        root.style.zoom = z === 1 ? '' : z;
+        root.style.setProperty('--z', z);
+      }
+      fit();
+      window.addEventListener('resize', fit);
+      window.addEventListener('load', fit);
+    })();
+  </script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button class="brand" id="btn-home" type="button" aria-label="Go to Learn home">
+          <img src="./assets/icon.svg" alt="" class="brand-logo" width="34" height="34" />
+          <div class="brand-text">
+            <div class="brand-title">StatReady</div>
+            <div class="brand-sub">Engineering Statistics &middot; Ch. 1&ndash;3</div>
+          </div>
+        </button>
+
+        <nav class="desk-nav" aria-label="Primary navigation">
+          <button class="desk-tab active" data-tab="learn" type="button">Learn</button>
+          <button class="desk-tab" data-tab="labs" type="button">Visual Labs</button>
+          <button class="desk-tab" data-tab="examples" type="button">Worked Examples</button>
+          <button class="desk-tab" data-tab="practice" type="button">Mock Exam</button>
+          <button class="desk-tab" data-tab="guide" type="button">Exam Guide</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button id="btn-ar" class="pill pill-primary" type="button" title="Toggle simple Arabic intuition">EN + عربي</button>
+          <button id="btn-theme" class="pill pill-muted" type="button" title="Toggle light/dark mode" aria-label="Toggle theme">🌙</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content" aria-live="polite"></main>
+
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button class="nav-item active" data-tab="learn" type="button">
+        <svg viewBox="0 0 24 24" class="nav-svg" aria-hidden="true"><path d="M12 3 1 9l11 6 9-4.91V17h2V9L12 3zm0 13L4.5 11.9V16c0 2.2 3.36 4 7.5 4s7.5-1.8 7.5-4v-4.1L12 16z"/></svg>
+        <span class="nav-label">Learn</span>
+      </button>
+      <button class="nav-item" data-tab="labs" type="button">
+        <svg viewBox="0 0 24 24" class="nav-svg" aria-hidden="true"><path d="M3 17h2v4H3v-4zm4-6h2v10H7V11zm4-4h2v14h-2V7zm4 6h2v8h-2v-8zm4-9h2v17h-2V4z"/></svg>
+        <span class="nav-label">Labs</span>
+      </button>
+      <button class="nav-item" data-tab="examples" type="button">
+        <svg viewBox="0 0 24 24" class="nav-svg" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM8 13h8v2H8v-2zm0 4h6v2H8v-2z"/></svg>
+        <span class="nav-label">Solved</span>
+      </button>
+      <button class="nav-item" data-tab="practice" type="button">
+        <svg viewBox="0 0 24 24" class="nav-svg" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+        <span class="nav-label">Exam</span>
+      </button>
+      <button class="nav-item" data-tab="guide" type="button">
+        <svg viewBox="0 0 24 24" class="nav-svg" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+        <span class="nav-label">Guide</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js?v=1"></script>
+</body>
+</html>
