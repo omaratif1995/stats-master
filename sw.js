@@ -1,4 +1,4 @@
-const CACHE_NAME = 'statready-v2.0.0';
+const CACHE_NAME = 'statready-v2.0.1';
 const ASSETS = [
   './', './index.html', './manifest.json', './assets/icon.svg',
   './css/styles.css?v=2', './js/app.js?v=2', './js/math.js', './js/study.js',
